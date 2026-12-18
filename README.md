@@ -1,0 +1,93 @@
+# GSTR-9 JSON — Excel → portal upload JSON for GSTR-9 & GSTR-9C
+
+![Python](https://img.shields.io/badge/python-3.9%2B-blue) ![Deps](https://img.shields.io/badge/deps-openpyxl%20only-green) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
+
+Convert a filled **GSTR-9** or **GSTR-9C** Excel workbook into the JSON you
+upload on the GST portal (`R9_Output_Json` / `R9C_Output_JSON`) — without
+opening the Windows offline utility.
+
+The JSON key→cell mapping was reverse-engineered from the official
+instrumentation: archives inventoried with [REA](https://github.com/morluto/rea)
+(reverse-engineering agent) and the VBA `Export_JSON → Write_Table*`
+functions of the GSTR-9 Offline Tool v2.2 and GSTR-9C Offline Tool v2.9 read
+directly. Derived maps with VBA line references are in
+[`references/mapping.md`](references/mapping.md). No utility code or binaries
+are included — this is a clean-room reimplementation of the output format.
+
+## Supported inputs
+
+| Form | Layouts |
+|---|---|
+| GSTR-9 | Filled official utility `.xlsm` (Home sheet, GSTIN B7 / FY D7) **and** working/portal-style `.xlsx` (GSTIN/FY header per sheet, shifted rows) |
+| GSTR-9C | Filled official 9C utility `.xlsm` (`PT II (5)` … `PT V`) **and** working files with a `GSTR-9C Filing` sheet (Sr codes 5A…, 7A…, 9A…, Table 11, 12A…) |
+
+GSTR-9 reading is label+header driven (row labels in column B, tax columns by
+header text), so both layouts — and future template row shifts — work.
+
+## Usage
+
+```bash
+pip install openpyxl
+
+# auto-detect form + layout; output lands next to the input
+python3 scripts/gstr9_9c_to_json.py GSTR9.xlsx
+python3 scripts/gstr9_9c_to_json.py GSTR9.xlsx --form 9
+python3 scripts/gstr9_9c_to_json.py GSTR9C.xlsx --form 9c
+python3 scripts/gstr9_9c_to_json.py combined.xlsx --both   # 9 + 9C in one file
+```
+
+Options: `-o out.json`, `--strict` (fail on warnings), `--no-addliab`,
+`--include-hsn-desc`, `--layout utility|working`.
+
+## Grill loops — verify every JSON (10 loops)
+
+```bash
+python3 scripts/grill_verify.py GSTR9.xlsx 07XXXXX0000X1Z5_2025-26_R9_Output_Json.json \
+                               07XXXXX0000X1Z5_2025-26_R9C_Output_JSON.json
+```
+
+Exit code 1 if any loop FAILs. Loops recompute independently from source
+cells: schema/GSTIN/fp validity · regeneration determinism · Tables 4/5
+subtotal tie-outs · Tables 6/9/10 spot tie-outs · HSN row/column completeness ·
+HSN validity (tax ≈ txval × rate, duplicate HSN+UQC+rate) · no dropped non-zero
+entries or all-zero junk · number hygiene (≤2dp, <5 MB) · **cross-form 9↔9C
+ties** (turnover, amount paid, ITC claim vs Table 6O) · 9C internal arithmetic
+(5P/5R/7E/9P/9R/12D/12F) + reason numbering + rate codes. The verifier never
+silently “fixes” source values — it reports them (it caught, on a real file,
+a spreadsheet `SUM` spanning a TOTAL column and doubling an ITC total, and
+5%-tax rows entered at an 18% HSN rate).
+
+## Use as an agent skill
+
+`SKILL.md` at the repo root is the skill definition. Install by cloning into
+your skills directory, e.g.:
+
+```bash
+git clone https://github.com/<you>/gstr9-json ~/.agents/skills/gstr9-json
+# or symlink: ln -s "$PWD/gstr9-json" ~/.claude/skills/gstr9-json
+```
+
+Then tell your agent “GSTR-9 JSON for this file” and attach the workbook.
+
+## Limits (read before filing)
+
+- **GSTR-9C signing:** FY2020-21…2025-26 needs no certificate/signature in
+  JSON (utility `PARTB_RESTRICTED_FY`) — output is upload-shaped. FY2017-18…
+  2019-20 requires the Part-B certificate + DSC `audited_sign` (IE + eMudhra
+  signer on Windows); this tool warns and emits data sections only. It never
+  fabricates signatures.
+- **Cached values:** the workbook must have been saved by Excel/WPS/LibreOffice
+  (formula cells need cached results). Library-generated files (openpyxl-only)
+  read formula cells as blank — open + save in a spreadsheet app first.
+- Always preview the uploaded JSON on the GST portal before filing.
+
+## Layout
+
+- `scripts/gstr9_9c_to_json.py` — converter (9 + 9C, utility + working layouts)
+- `scripts/grill_verify.py` — 10-loop independent verifier
+- `references/mapping.md` — VBA-derived key→cell maps for both utilities
+- `SKILL.md` — agent skill definition
+
+## License
+
+MIT

@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.DS_Store
+*_R9_Output_Json.json
+*_R9C_Output_JSON*.json
+test*.xlsx
+*.xlsm
+gstr9-work/
