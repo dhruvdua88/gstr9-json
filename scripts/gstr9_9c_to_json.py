@@ -43,6 +43,7 @@ from pathlib import Path
 import openpyxl
 
 GSTIN_RE = re.compile(r"^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
+GSTIN_IN_TEXT_RE = re.compile(r"(?<![0-9A-Z])\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z](?![0-9A-Z])")
 FY_RE = re.compile(r"^(20\d\d)-(\d\d)$")
 
 WARNINGS = []
@@ -1094,12 +1095,46 @@ def convert_gstr9c_utility(wb):
     return {"gstr9cdata": {"audited_data": aud}}, gstin, fy
 
 
-def convert_gstr9c_working(wb, include_addliab=True):
-    ws = None
+def _sr_column(ws, max_row=60, max_col=4):
+    """Column holding the 9C serial codes: the one with a '5A' cell."""
+    for row in ws.iter_rows(min_row=1, max_row=min(max_row, ws.max_row or 1),
+                            max_col=max_col):
+        for c in row:
+            if isinstance(c.value, str) and c.value.strip().upper() == "5A":
+                return c.column
+    return None
+
+
+def find_9c_working_sheet(wb):
+    """'GSTR-9C Filing' by name, else any sheet named like '9C' whose rows
+    carry the 9C serial codes (5A ... 12F), e.g. a sheet called 'GSTR-9C'."""
     for n in wb.sheetnames:
         if "9c filing" in norm(n):
+            return wb[n]
+    for n in wb.sheetnames:
+        nn = norm(n).replace("-", " ").replace("_", " ")
+        if "9c" in nn.split() or nn.endswith("9c") or "gstr 9c" in nn:
+            if "reconciliation" in nn:
+                continue
             ws = wb[n]
-            break
+            sc = _sr_column(ws)
+            if sc and any(isinstance(c.value, str) and c.value.strip().upper() == "12F"
+                          for row in ws.iter_rows(max_col=sc) for c in row):
+                return ws
+    return None
+
+
+def _nil_reason(ws, r, off):
+    """A reason line whose amount cells are present and all zero (e.g.
+    'Unexplained ... Must be nil' = 0) is not a reason for a difference.
+    Text-only reason lines (no amounts at all) are kept."""
+    nums = [to_num(cell(ws, r, c + off)) for c in (4, 5, 6, 7, 8)]
+    present = [n for n in nums if n is not None]
+    return bool(present) and all(abs(n) < 0.005 for n in present)
+
+
+def convert_gstr9c_working(wb, include_addliab=True):
+    ws = find_9c_working_sheet(wb)
     if ws is None:
         for n in wb.sheetnames:
             if "9c reconciliation" in norm(n):
@@ -1115,6 +1150,11 @@ def convert_gstr9c_working(wb, include_addliab=True):
             v = c.value
             if isinstance(v, str) and GSTIN_RE.match(v.strip().upper()):
                 gstin = v.strip().upper()
+            elif isinstance(v, str) and not gstin:
+                # header text like 'GSTIN 27AAAAA0000A1Z5 - NAME'
+                mg = GSTIN_IN_TEXT_RE.search(v.upper())
+                if mg:
+                    gstin = mg.group(0)
             if isinstance(v, str):
                 nf = normalize_fy(v)
                 if nf:
@@ -1148,17 +1188,40 @@ def convert_gstr9c_working(wb, include_addliab=True):
     t7_ecom = False
     # Sign column: locate by its 'Sign on portal' header (col I in the
     # reference Filing layout) instead of assuming column 9.
-    sign_col = 9
+    # Column layout: the reference Filing sheet has Sr in B, description in
+    # C and amounts from D. Other workings put Sr in A (amounts from C);
+    # every column below is read relative to the Sr column.
+    sr_col = _sr_column(ws) or 2
+    off = sr_col - 2
+    sign_col = None
     for _r in range(1, 21):
         for _c in range(1, 15):
             if "sign on portal" in norm(cell(ws, _r, _c)):
                 sign_col = _c
+    if sign_col is None:
+        # bare '+'/'-' markers next to the Table 5 amounts (e.g. column D
+        # when amounts are in C); else the reference column I.
+        sign_col = 9 + off
+        for _c in (4 + off + 1, 4 + off + 2):
+            marks = [str(cell(ws, _r, _c) or "").strip() for _r in range(1, 40)]
+            if sum(m in ("+", "-", "(+)", "(-)") for m in marks) >= 3:
+                sign_col = _c
+                break
+    in_t16 = False
     for r in range(1, (ws.max_row or 1) + 1):
-        sr = cell(ws, r, 2)
+        sr = cell(ws, r, 2 + off)
         sr_s = "" if sr is None else str(sr).strip()
-        desc = cell(ws, r, 3)
-        d = cell(ws, r, 4)
+        desc = cell(ws, r, 3 + off)
+        d = cell(ws, r, 4 + off)
         sign = str(cell(ws, r, sign_col) or "").strip()
+        sign = {"+": "(+)", "-": "(-)", "+/-": "(+/-)"}.get(sign, sign)
+        # Table 16 rows may carry no Sr code under a '16 ...' heading
+        if re.match(r"^16\b", sr_s):
+            in_t16 = True
+        elif re.match(r"^(17|18)\b", sr_s) or re.match(r"^\d+[A-Z]$", sr_s):
+            in_t16 = False
+        if in_t16 and not sr_s:
+            sr_s = "16"
         if norm(sr_s).startswith("table 11") or (sr_s == "Sr" and norm(desc or "").startswith("description") and r > 40):
             in_t11 = True
         if re.match(r"^Table 11", str(desc or "")):
@@ -1191,7 +1254,8 @@ def convert_gstr9c_working(wb, include_addliab=True):
         m = re.match(r"^9([A-R])$", sr_s)
         if m:
             letter = m.group(1)
-            vals = [cell(ws, r, c) for c in (4, 5, 6, 7, 8)]  # taxval,cgst,sgst,igst,cess
+            # taxval, cgst, sgst, igst, cess
+            vals = [cell(ws, r, c + off) for c in (4, 5, 6, 7, 8)]
             if letter <= "K":
                 if any_nonzero(*vals):
                     item = taxhead_dict(*vals)
@@ -1209,24 +1273,29 @@ def convert_gstr9c_working(wb, include_addliab=True):
             continue
         m = re.match(r"^6([A-Z])$", sr_s)
         if m and not is_blank(desc) and isinstance(desc, str):
-            rsn[6].append(desc.strip())
+            if not _nil_reason(ws, r, off):
+                rsn[6].append(desc.strip())
             continue
         m = re.match(r"^8([A-Z])$", sr_s)
         if m and not is_blank(desc) and isinstance(desc, str):
-            rsn[8].append(desc.strip())
+            if not _nil_reason(ws, r, off):
+                rsn[8].append(desc.strip())
             continue
         m = re.match(r"^10([A-Z])$", sr_s)
         if m and not is_blank(desc) and isinstance(desc, str):
-            rsn[10].append(desc.strip())
+            if not _nil_reason(ws, r, off):
+                rsn[10].append(desc.strip())
             continue
         m = re.match(r"^13([A-Z])$", sr_s)
         if m and not is_blank(desc) and isinstance(desc, str):
-            rsn[13].append(desc.strip())
+            if not _nil_reason(ws, r, off):
+                rsn[13].append(desc.strip())
             continue
-        if sr_s == "11" and in_t11:
-            vals = [cell(ws, r, c) for c in (4, 5, 6, 7, 8)]
+        if re.match(r"^11[a-z]?$", sr_s, re.I) and (in_t11 or sr_s != "11"):
+            vals = [cell(ws, r, c + off) for c in (4, 5, 6, 7, 8)]
             dn = norm(desc)
-            if dn in ("interest", "late fee", "penalty") or dn.startswith("any other amount"):
+            if (dn in ("interest", "late fee", "penalty") or dn.startswith("any other amount")
+                    or dn.startswith("others")):
                 key = {"interest": "inter", "late fee": "late_fee",
                        "penalty": "pen"}.get(dn, "oth")
                 if any_nonzero(*vals):
@@ -1312,7 +1381,7 @@ def convert_gstr9c_working(wb, include_addliab=True):
 def detect_form(wb):
     names = [norm(n) for n in wb.sheetnames]
     has_9c_utility = any(n.startswith("pt ii (5)") for n in names)
-    has_9c_working = any("9c filing" in n for n in names)
+    has_9c_working = find_9c_working_sheet(wb) is not None
     has_9_tables = any(n.startswith("4 outward") for n in names)
     if has_9c_utility or has_9c_working:
         # A combined working file may contain both 9 tables and a 9C Filing

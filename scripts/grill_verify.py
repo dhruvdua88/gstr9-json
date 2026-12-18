@@ -410,15 +410,37 @@ def main():
         five_m = rnd2(sgn_sum(t5, ("zero_rtd","sez","rchrg","ecom_14","exmt","nil","non_gst","dr_nt","amd_pos"),
                               ("cr_nt","amd_neg")))
         total_turn = rnd2(four_n + five_m - (t4.get("rchrg",{}).get("txval",0) or 0) - (t4.get("ecom",{}).get("txval",0) or 0))
+        # CBIC instructions: 5Q is derived from GSTR-9 Tables 5N, 10 and 11,
+        # and 7F from (4N - 4G) + (10 - 11). Accept the plain 5N / 4N-4G
+        # figure too (older practice), with a note.
+        t10 = d9.get("table10", {})
+        ten_eleven = rnd2((t10.get("dbn_amd", {}).get("txval", 0) or 0)
+                          - (t10.get("cdn_amd", {}).get("txval", 0) or 0))
         decl = aud.get("table5", {}).get("annul_turn_decl")
-        if decl is not None and abs(total_turn - decl) > max(1.0, abs(decl) * 1e-9):
-            msgs.append(f"9C 5Q={decl} vs GSTR9 computed total turnover={total_turn}")
+        if decl is not None:
+            tol = max(1.0, abs(decl) * 1e-9)
+            if abs(rnd2(total_turn + ten_eleven) - decl) <= tol:
+                pass
+            elif abs(total_turn - decl) <= tol:
+                if ten_eleven:
+                    notes.append(f"9C 5Q={decl} equals 5N without Tables 10-11 ({ten_eleven}); "
+                                 "CBIC instructions derive 5Q from 5N, 10 and 11")
+            else:
+                msgs.append(f"9C 5Q={decl} vs GSTR9 5N+10-11={rnd2(total_turn + ten_eleven)} "
+                            f"(5N={total_turn})")
         # 7F taxable turnover as per annual return = 4N - 4G (rchrg) - 4G1 (ecom)
         t7_decl = aud.get("table7", {}).get("tax_turn_annul")
         exp7 = rnd2(four_n - (t4.get("rchrg", {}).get("txval", 0) or 0)
                     - (t4.get("ecom", {}).get("txval", 0) or 0))
-        if t7_decl is not None and abs(exp7 - t7_decl) > 1.0:
-            msgs.append(f"9C 7F tax_turn_annul={t7_decl} vs GSTR9 (4N-4G-4G1)={exp7}")
+        if t7_decl is not None:
+            if abs(rnd2(exp7 + ten_eleven) - t7_decl) <= 1.0:
+                pass
+            elif abs(exp7 - t7_decl) <= 1.0:
+                if ten_eleven:
+                    notes.append(f"9C 7F={t7_decl} equals 4N-4G without Tables 10-11")
+            else:
+                msgs.append(f"9C 7F tax_turn_annul={t7_decl} vs GSTR9 (4N-4G-4G1)+10-11="
+                            f"{rnd2(exp7 + ten_eleven)}")
         # 9C 9Q tot_amt_paid vs GSTR9 sheet 'Total Tax Paid' (col J in working
         # layout). NOTE: JSON table9 carries txpyble (payable), NOT paid - the
         # payable-vs-paid gap is exactly the unreconciled 9R, so comparing 9Q
@@ -426,14 +448,23 @@ def main():
         t9c_paid = aud.get("table9", {}).get("tot_amt_paid", {})
         ws9g = conv.sheet_by_startswith(wb, "9 tax paid") or conv.find_sheet(wb, ["9 tax"])
         paid_col = None
+        cash_col = None
         if ws9g is not None:
             for r in range(1, 17):
                 for c in range(1, 16):
-                    if "total tax paid" in conv.norm(conv.cell(ws9g, r, c)):
+                    t = conv.norm(conv.cell(ws9g, r, c))
+                    if "total tax paid" in t:
                         paid_col = c
                         break
+                    if cash_col is None and t.startswith("paid through cash"):
+                        cash_col = c
                 if paid_col:
                     break
+        # 9Q also carries differential tax paid through GSTR-9 Table 14
+        # (CBIC instruction to 9Q); interest/late fee/penalty sit on their
+        # own Table 9 rows without a head split, so allow that slack.
+        t14 = d9.get("table14", {})
+        t9c = aud.get("table9", {})
         for hc, lab, key in (("cgst","B","camt"),("sgst","C","samt"),("igst","A","iamt"),("cess","D","csamt")):
             jv = (t9c_paid or {}).get(hc)
             if jv is None:
@@ -443,12 +474,24 @@ def main():
                 rr = conv.find_label_row(ws9g, lab)
                 if rr:
                     gv = rnd2(conv.to_num(conv.cell(ws9g, rr, paid_col)) or 0)
+            elif ws9g is not None and cash_col:
+                rr = conv.find_label_row(ws9g, lab)
+                if rr:
+                    # cash + the four ITC head columns to its right
+                    gv = rnd2(sum(conv.to_num(conv.cell(ws9g, rr, c)) or 0
+                                  for c in range(cash_col, cash_col + 5)))
+            if gv is not None:
+                gv = rnd2(gv + ((t14.get(key, {}) or {}).get("txpaid", 0) or 0))
+                slack = sum(((t9c.get(k, {}) or {}).get(hc, 0) or 0)
+                            for k in ("inter", "late_fee", "pen", "oth"))
+                if abs(jv - gv) > 0.05 and abs(jv - gv - slack) <= 0.05:
+                    gv = jv  # difference is the interest/fee share of this head
             if gv is None:
                 gv = d9.get("table9", {}).get(key, {}).get("txpyble")
                 if gv is not None and abs(jv - gv) > 0.05:
                     notes.append(f"9Q.{hc}={jv} vs T9 txpyble={gv} (paid-column not found; gap may be legit 9R)")
             elif abs(jv - gv) > 0.05:
-                msgs.append(f"9C 9Q.{hc}={jv} vs GSTR9 sheet Total Tax Paid={gv}")
+                msgs.append(f"9C 9Q.{hc}={jv} vs GSTR9 Table 9 paid + Table 14 paid={gv}")
         # 9C 12E itc_claim vs sum of GSTR9 table6O heads (total ITC availed)
         t6 = d9.get("table6", {})
         itc_heads = 0.0
@@ -463,13 +506,23 @@ def main():
                 add_entry(t6[k])
         itc_heads = rnd2(itc_heads)
         claim = aud.get("table12", {}).get("itc_claim")
+        # 12E = ITC claimed in GSTR-9 = Table 7J (6O less 7I reversals)
+        rev7 = 0.0
+        for v in (d9.get("table7", {}) or {}).values():
+            for e in (v if isinstance(v, list) else [v]):
+                if isinstance(e, dict):
+                    rev7 += sum(e.get(f, 0) or 0 for f in ("iamt", "camt", "samt", "csamt"))
+        seven_j = rnd2(itc_heads - rev7)
         if claim is not None and itc_heads:
-            if abs(claim - itc_heads) <= 0.05:
-                notes.append(f"12E matches GSTR9 6O total {itc_heads}")
+            if abs(claim - seven_j) <= 0.05:
+                notes.append(f"12E matches GSTR9 7J {seven_j} (6O {itc_heads} less 7I {rnd2(rev7)})")
+            elif abs(claim - itc_heads) <= 0.05:
+                notes.append(f"12E matches GSTR9 6O total {itc_heads}"
+                             + (f" - but 7I reversals {rnd2(rev7)} exist; 12E should be 7J {seven_j}" if rev7 else ""))
             elif abs(claim - 2 * itc_heads) <= 0.05:
                 msgs.append(f"9C 12E itc_claim={claim} is EXACTLY 2x GSTR9 Table 6O total {itc_heads} - likely doubled in source working; confirm from books before filing")
             else:
-                msgs.append(f"9C 12E itc_claim={claim} vs GSTR9 6O total {itc_heads} (diff {rnd2(claim-itc_heads)})")
+                msgs.append(f"9C 12E itc_claim={claim} vs GSTR9 7J {seven_j} (diff {rnd2(claim-seven_j)}); 6O={itc_heads}")
         status = "FAIL" if msgs else "PASS"
         report(9, status, "cross-form ties: " + ("; ".join(msgs + notes) if (msgs or notes) else "no cross-checks applicable"))
     else:
@@ -516,8 +569,10 @@ def main():
                 qv = (t9.get("tot_amt_paid", {}) or {}).get(hc)
                 pv = (t9.get("tot_amt_payable", {}) or {}).get(hc)
                 rv = (t9.get("unrec_amt", {}) or {}).get(hc)
-                if None not in (qv, pv, rv) and abs(rnd2(qv - pv) - rv) > 0.05:
-                    msgs.append(f"9R.{hc} recomputed={rnd2(qv-pv)} vs unrec_amt={rv}")
+                # the form gives no formula for 9R; workings use Q-P or P-Q
+                if (None not in (qv, pv, rv) and abs(rnd2(qv - pv) - rv) > 0.05
+                        and abs(rnd2(pv - qv) - rv) > 0.05):
+                    msgs.append(f"9R.{hc}={rv} is neither Q-P={rnd2(qv-pv)} nor P-Q={rnd2(pv-qv)}")
         t12 = aud.get("table12", {})
         if t12:
             calc_d = rnd2((t12.get("itc_avail",0) or 0) + (t12.get("itc_book_earl",0) or 0) - (t12.get("itc_book_curr",0) or 0))

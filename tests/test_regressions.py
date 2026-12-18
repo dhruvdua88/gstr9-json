@@ -130,3 +130,81 @@ class TestHsnBlocks(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------- GSTR-9C
+def _9c_sheet(name, sr_col, sign_header):
+    """Minimal 9C working sheet. sr_col=1: Sr in A, desc B, amounts C..G,
+    bare '+'/'-' signs in D. sr_col=2: reference Filing layout (Sr B,
+    desc C, amounts D..H, '(+)'/'(-)' under 'Sign on portal' in I)."""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = name
+    o = sr_col - 1  # offset so column numbers below are for sr_col=1
+
+    def put(r, sr, desc, *amts, sign=None):
+        ws.cell(r, 1 + o, sr)
+        ws.cell(r, 2 + o, desc)
+        for i, a in enumerate(amts):
+            ws.cell(r, 3 + o + i, a)
+        if sign is not None:
+            ws.cell(r, sign_col, sign)
+
+    if sign_header:
+        sign_col = 9
+        ws.cell(4, 9, "Sign on portal")
+        mk = {"+": "(+)", "-": "(-)"}
+    else:
+        sign_col = 4
+        mk = {"+": "+", "-": "-"}
+    ws.cell(2, 1, "GSTIN 27AAAAA0000A1Z5 - DEMO PRIVATE LIMITED - FY 2025-2026")
+    put(6, "5A", "Turnover as per audited financial statements", 1000.0)
+    put(7, "5B", "Unbilled revenue at the beginning (+)", 0, sign=mk["+"])
+    put(8, "5E", "Credit notes issued after year end (-)", 25.0, sign=mk["-"])
+    put(9, "5P", "Annual turnover after adjustments", 975.0)
+    put(10, "5Q", "Turnover as declared in Annual Return", 975.0)
+    put(11, "5R", "Un-reconciled turnover", 0)
+    put(12, "6A", "Rounding", 0.0)                      # nil reason -> dropped
+    put(13, "6B", "Text-only reason line")              # no amounts -> kept
+    put(20, "9E", "18%", 975.0, 0, 0, 175.5, 0)
+    put(21, "9P", "Total amount to be paid", None, 0, 0, 175.5, 0)
+    put(22, "9Q", "Total amount paid", None, 0, 0, 175.5, 0)
+    put(23, "9R", "Un-reconciled payment", None, 0, 0, 0, 0)
+    put(30, "11c", "18%", 100.0, 0, 0, 18.0, 0)
+    put(31, "11f", "Others (please specify)", 0, 0, 0, 0, 0)
+    put(40, "12A", "ITC as per audited statement", 500.0)
+    put(41, "12F", "Un-reconciled ITC", 0)
+    put(50, "16  Tax payable on un-reconciled ITC", None)
+    put(51, None, "Integrated Tax", 7.0)
+    put(52, "17  Additional amount", None)
+    return wb
+
+
+class TestGstr9cWorkingLayouts(unittest.TestCase):
+    """9C working sheets that are not the reference 'GSTR-9C Filing' layout:
+    sheet named 'GSTR-9C', Sr codes in column A, bare +/- signs, GSTIN in
+    header text, Table 11 rows 11a..11f, Table 16 rows without Sr codes."""
+
+    def _aud(self, wb):
+        out, gstin, fy = conv.convert_gstr9c_working(wb, include_addliab=False)
+        self.assertEqual((gstin, fy), ("27AAAAA0000A1Z5", "2025-26"))
+        return out["gstr9cdata"]["audited_data"]
+
+    def test_sr_in_column_a(self):
+        wb = _9c_sheet("GSTR-9C", sr_col=1, sign_header=False)
+        self.assertEqual(conv.detect_form(wb), "9c")
+        aud = self._aud(wb)
+        self.assertEqual(aud["fp"], "032026")
+        self.assertEqual(aud["table5"]["turnovr"], 1000.0)
+        self.assertEqual(aud["table5"]["crd_nts_issued"], 25.0)   # (-) row positive
+        self.assertEqual([x["desc"] for x in aud["table6"]["rsn"]], ["Text-only reason line"])
+        r18 = [x for x in aud["table9"]["rate"] if x["desc"] == "18"][0]
+        self.assertEqual((r18["tax_val"], r18["igst"]), (975.0, 175.5))
+        self.assertEqual(aud["table11"]["rate"][0]["igst"], 18.0)
+        self.assertEqual(aud["table12"]["itc_avail"], 500.0)
+        self.assertEqual(aud["table16"]["igst"], 7.0)
+
+    def test_reference_filing_layout_unchanged(self):
+        a = self._aud(_9c_sheet("GSTR-9C Filing", sr_col=2, sign_header=True))
+        b = self._aud(_9c_sheet("GSTR-9C", sr_col=1, sign_header=False))
+        self.assertEqual(a, b)

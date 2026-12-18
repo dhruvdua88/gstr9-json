@@ -69,6 +69,12 @@ has a "Taxable Value" column; and Table 17/18 sheets with adjustment rows,
 sub-totals and a second (portal) block below the annual list — the list
 stops at the first `Total` row or repeated `HSN Code` header, and rows with
 the same HSN + UQC + rate are merged into one line (portal error EM21).
+GSTR-9C working sheets need not follow the reference `GSTR-9C Filing`
+layout: a sheet named like `GSTR-9C` with Sr codes in column A, bare `+`/`-`
+signs, GSTIN inside header text, Table 11 rows `11a`…`11f` and uncoded
+Table 16 rows is read the same way. The verifier ties 5Q/7F to GSTR-9
+5N/(4N−4G) **plus Tables 10−11**, 12E to **7J** (6O less 7I), and 9Q to
+Table 9 paid **plus Table 14** (CBIC instructions), and accepts 9R as Q−P or P−Q.
 
 ## Use as an agent skill
 
