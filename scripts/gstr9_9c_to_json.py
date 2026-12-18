@@ -153,7 +153,9 @@ def normalize_fy(s):
     if s is None:
         return None
     t = str(s).replace("–", "-").replace("—", "-").strip().upper()
-    m = re.search(r"(20\d\d)\s*-\s*(\d{2}|\d{4})", t)
+    # 4-digit alternative first, and no trailing digit: '2025-2026' must not
+    # stop at '2025-20' (regex alternation takes the first branch that fits).
+    m = re.search(r"(20\d\d)\s*-\s*(\d{4}|\d{2})(?!\d)", t)
     if not m:
         return None
     y1, y2 = int(m.group(1)), m.group(2)
@@ -192,12 +194,13 @@ def find_gstin_fy(wb, allowed_sheets):
 
 
 def fp_of(fy):
-    """FY '2025-26' -> '032026' (utility formula: '03'+Left2+Right2)."""
+    """FY '2025-26' -> '032026' (utility formula: '03'+Left(FY,2)+Right(FY,2),
+    i.e. century digits of the start year + the end year's last two digits)."""
     fy = normalize_fy(fy)
     if not fy:
         return None
     y1, y2 = fy.split("-")
-    return "03" + y1[-2:] + y2
+    return "03" + y1[:2] + y2
 
 
 # --------------------------------------------------------- header / row find
@@ -262,7 +265,39 @@ def find_columns(ws, max_row=16, max_col=16):
             if field not in cols:
                 cols[field] = c
                 header_row[field] = r
+    # Two-row headers where the anchor row repeats a field further right:
+    # e.g. 'Taxable Value' sits one row ABOVE the tax heads for the return
+    # block (col F, tax heads G..J) while the anchor row also carries a
+    # 'Taxable Value' for a comparison block to the right (col L). The
+    # first-found cell would then read taxable value from the comparison
+    # block and tax from the return block. Prefer a neighbour-row cell that
+    # sits left of the anchored tax-head group. Taxable value always
+    # precedes its tax heads, so a txval column to the RIGHT of the first
+    # tax head belongs to another block. (Merged headers may leave a gap,
+    # e.g. Table 10 'Taxable Value' in D with tax heads from K - that is fine.)
+    tax_cols = [cols[f] for f in ("camt", "samt", "iamt", "csamt")
+                if f in cols and header_row.get(f) == anchor]
+    if tax_cols:
+        first_tax = min(tax_cols)
+        cur = cols.get("txval")
+        if cur is not None and cur > first_tax:
+            cands = [(c, r) for r in (anchor - 1, anchor + 1)
+                     for c in _all_txval_cols(ws, r, mc) if c < first_tax]
+            if cands:
+                c, r = max(cands)  # nearest to the tax heads
+                cols["txval"] = c
+                header_row["txval"] = r
     return cols, header_row
+
+
+def _all_txval_cols(ws, r, mc):
+    """Every column on row r whose header reads 'Taxable Value...'."""
+    out = []
+    for c in range(1, mc + 1):
+        t = norm(cell(ws, r, c))
+        if t and "taxable value" in t:
+            out.append(c)
+    return out
 
 
 def find_label_row(ws, label, label_cols=(2, 1), max_row=None):
@@ -373,12 +408,18 @@ def build_hsn_table(wb, ws, table_key, include_desc=False, master_uqc=None,
     for row in ws.iter_rows(min_row=start, max_col=max_col_scan):
         vals = [c.value for c in row]
         hsn_v = vals[hsn_col - 1] if len(vals) >= hsn_col else None
+        if hsn_block_ends(vals, hsn_col):
+            break
         if is_blank(hsn_v):
             blank_run += 1
             if blank_run >= 3:
                 break
             continue
         blank_run = 0
+        if not is_hsn_code(hsn_v):
+            if any(to_num(x) not in (None, 0) for x in vals[hsn_col:]):
+                warn(f"{table_key}: skipped non-HSN row {str(hsn_v)[:40]!r} that carries amounts.")
+            continue
         is_add = bool(action_col) and str(
             vals[action_col - 1] or "").strip() == "Add"
         raw.append((vals, is_add))
@@ -455,6 +496,7 @@ def build_hsn_table(wb, ws, table_key, include_desc=False, master_uqc=None,
         items.append(ordered)
     if not items:
         return None
+    items = merge_duplicate_hsn(items, table_key)
     if action_col is None and "concessional" not in cols:
         warn(f"{table_key}: no concessional-rate column in this sheet; "
              "'isconcesstional' omitted (utility layout has it in column G).")
@@ -480,6 +522,52 @@ UQC_DESC_RAW = {"BAG-BAGS": "BAG", "BAL-BALE": "BAL", "BDL-BUNDLES": "BDL",
 # also accept the bare description part ('SQUARE FEET') and 'NOS'-style variants
 for _d, _c in list(UQC_DESC_RAW.items()):
     UQC_DESC_RAW[_d.split("-", 1)[-1]] = _c
+
+
+def hsn_block_ends(vals, hsn_col):
+    """True on a row that closes the HSN list: a 'Total...' row (not
+    'Sub-total') in the HSN or description column, or a repeated
+    'HSN Code' header (start of a second block, e.g. a portal comparison)."""
+    for ci in (hsn_col, hsn_col + 1):
+        v = vals[ci - 1] if len(vals) >= ci else None
+        t = norm(v)
+        if not t:
+            continue
+        if t.startswith("total"):
+            return True
+        if ci == hsn_col and t.startswith("hsn code"):
+            return True
+    return False
+
+
+def is_hsn_code(v):
+    """HSN/SAC: 2-8 digits (numbers stored as 85176290.0 accepted)."""
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return bool(re.match(r"^\d{2,8}$", str(v).strip()))
+
+
+def merge_duplicate_hsn(items, table_key):
+    """Sum rows sharing (HSN, UQC, rate, concessional). The utility rejects
+    duplicates (EM21); working sheets often list adjustment rows (less/add)
+    under the same HSN, which belong in one line."""
+    order, merged = [], {}
+    for it in items:
+        k = (it.get("hsn_sc"), it.get("uqc"), it.get("rt"), it.get("isconcesstional"))
+        if k not in merged:
+            merged[k] = dict(it)
+            order.append(k)
+            continue
+        m = merged[k]
+        for f in ("qty", "txval", "iamt", "camt", "samt", "csamt"):
+            if f in it or f in m:
+                m[f] = money((m.get(f) or 0) + (it.get(f) or 0)) if f != "qty" \
+                    else clean_num((m.get(f) or 0) + (it.get(f) or 0))
+    dups = len(items) - len(order)
+    if dups:
+        warn(f"{table_key}: merged {dups} duplicate HSN/UQC/rate row(s) into "
+             f"{len(order)} line(s) (portal rejects duplicates, EM21) - check adjustments.")
+    return [merged[k] for k in order]
 
 
 def _norm_key(s):

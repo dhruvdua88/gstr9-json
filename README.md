@@ -57,6 +57,19 @@ silently “fixes” source values — it reports them (it caught, on a real fil
 a spreadsheet `SUM` spanning a TOTAL column and doubling an ITC total, and
 5%-tax rows entered at an 18% HSN rate).
 
+## Tests
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Regression tests (synthetic workbooks, no client data) cover: FY `2025-2026`
+→ `fp` `032026`; two-row headers where a comparison block to the right also
+has a "Taxable Value" column; and Table 17/18 sheets with adjustment rows,
+sub-totals and a second (portal) block below the annual list — the list
+stops at the first `Total` row or repeated `HSN Code` header, and rows with
+the same HSN + UQC + rate are merged into one line (portal error EM21).
+
 ## Use as an agent skill
 
 `SKILL.md` at the repo root is the skill definition. Install by cloning into

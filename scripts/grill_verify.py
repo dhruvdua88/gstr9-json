@@ -156,6 +156,20 @@ def main():
         except Exception as e:  # noqa: BLE001
             report(2, "FAIL", f"{Path(p).name}: regeneration crashed ({e})")
 
+    # ---------------- Grill 3a: taxable value read from its own column group
+    # (independent of the T4 sums below, which share the converter's columns)
+    if d9 is not None:
+        bad = []
+        for pfx in ("4 outward", "5 outward", "10 other"):
+            wsx = conv.sheet_by_startswith(wb, pfx)
+            if wsx is None: continue
+            cx, hx = conv.find_columns(wsx)
+            taxc = [cx[f] for f in ("camt", "samt", "iamt") if f in cx]
+            if "txval" in cx and taxc and cx["txval"] > min(taxc):
+                bad.append(f"{wsx.title}: txval col {cx['txval']} is right of tax cols {sorted(taxc)} (another block)")
+        report(3, "FAIL" if bad else "PASS",
+               "Taxable-value column precedes its tax-head columns" + ("; " + "; ".join(bad) if bad else ""))
+
     # ---------------- Grill 3: Table 4/5 tie-out vs sheet subtotals (H/M/N, G/L/M)
     if d9 is not None:
         t4 = d9.get("table4", {})
@@ -246,11 +260,19 @@ def main():
             blank = 0
             for row in ws.iter_rows(min_row=start, max_col=16):
                 v = row[hcol-1].value if len(row) >= hcol else None
+                # same block boundary as the utility list: stop at a 'Total'
+                # row or a second 'HSN Code' header; skip text rows
+                rv = [c.value for c in row]
+                if any(conv.norm(rv[ci-1] if len(rv) >= ci else None).startswith("total")
+                       for ci in (hcol, hcol+1)) or conv.norm(v).startswith("hsn code"):
+                    break
                 if conv.is_blank(v):
                     blank += 1
                     if blank >= 3: break
                     continue
                 blank = 0
+                if not re.match(r"^\d{2,8}$", str(int(v) if isinstance(v, float) and v.is_integer() else v).strip()):
+                    continue
                 # mirror converter: skip all-zero placeholder rows
                 def _num(colname):
                     ci = cols.get(colname)
@@ -259,8 +281,16 @@ def main():
                     continue
                 sheet_rows.append(row)
             items = d9.get(key, {}).get("items", []) if isinstance(d9.get(key), dict) else []
-            if len(sheet_rows) != len(items):
-                ok = False; msgs.append(f"{key}: sheet rows={len(sheet_rows)} json items={len(items)}")
+            # rows sharing HSN+UQC+rate are merged into one JSON line
+            def _k(r):
+                h = r[hcol-1].value
+                h = str(int(h)) if isinstance(h, float) and h.is_integer() else str(h).strip()
+                uc, rc = cols.get("uqc"), cols.get("rate")
+                u = None if h.startswith("99") or not uc else str(r[uc-1].value or "").strip().upper()
+                return (h, u, conv.clean_num(r[rc-1].value) if rc else None)
+            n_keys = len({_k(r) for r in sheet_rows})
+            if n_keys != len(items):
+                ok = False; msgs.append(f"{key}: sheet HSN lines={n_keys} (rows={len(sheet_rows)}) json items={len(items)}")
             for f, hf in (("txval","txval"),("iamt","iamt"),("camt","camt"),("samt","samt"),("csamt","csamt")):
                 if hf not in cols: continue
                 ssum = rnd2(sum(conv.to_num(r[cols[hf]-1].value) or 0 for r in sheet_rows))
