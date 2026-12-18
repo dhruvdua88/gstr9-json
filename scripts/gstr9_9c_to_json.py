@@ -49,6 +49,8 @@ WARNINGS = []
 
 
 def warn(msg):
+    if msg in WARNINGS:
+        return
     WARNINGS.append(msg)
     print(f"WARNING: {msg}", file=sys.stderr)
 
@@ -95,6 +97,9 @@ def money(v):
     x = to_num(v)
     if x is None:
         return None
+    if abs(x) >= 1e13:
+        warn(f"Amount {x!r} exceeds 13 digits before decimal (portal AMT_REGEX "
+             "limit) - check for a misplaced decimal / extra digits.")
     d = Decimal(repr(x)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     if d == d.to_integral_value():
         return int(d)
@@ -142,6 +147,23 @@ def sheet_by_startswith(wb, prefix):
     return None
 
 
+def normalize_fy(s):
+    """Canonical '2025-26' from variants: 'FY2025-26', '2025–26' (en-dash),
+    '2025-2026', '2025 - 26'. Returns None if not a plausible FY."""
+    if s is None:
+        return None
+    t = str(s).replace("–", "-").replace("—", "-").strip().upper()
+    m = re.search(r"(20\d\d)\s*-\s*(\d{2}|\d{4})", t)
+    if not m:
+        return None
+    y1, y2 = int(m.group(1)), m.group(2)
+    if len(y2) == 4:
+        if int(y2) != y1 + 1:
+            return None
+        y2 = y2[2:]
+    return f"{y1}-{y2}"
+
+
 def find_gstin_fy(wb, allowed_sheets):
     """Search allowed sheets' top area for taxpayer GSTIN + FY."""
     gstins, fys = Counter(), Counter()
@@ -156,11 +178,14 @@ def find_gstin_fy(wb, allowed_sheets):
                     t = v.strip().upper()
                     if GSTIN_RE.match(t):
                         gstins[t] += 1
-                    m = FY_RE.match(t)
-                    if m:
-                        fys[t] += 1
+                    nf = normalize_fy(t)
+                    if nf:
+                        fys[nf] += 1
     if not gstins:
         return None, None
+    if len(gstins) > 1:
+        warn(f"Multiple GSTINs in sheet headers {dict(gstins.most_common())} - "
+             "using the most frequent; verify this is the taxpayer, not a party GSTIN.")
     gstin = gstins.most_common(1)[0][0]
     fy = fys.most_common(1)[0][0] if fys else None
     return gstin, fy
@@ -168,12 +193,11 @@ def find_gstin_fy(wb, allowed_sheets):
 
 def fp_of(fy):
     """FY '2025-26' -> '032026' (utility formula: '03'+Left2+Right2)."""
+    fy = normalize_fy(fy)
     if not fy:
         return None
-    m = FY_RE.match(str(fy).strip())
-    if not m:
-        return None
-    return "03" + m.group(1)[-2:] + m.group(2)
+    y1, y2 = fy.split("-")
+    return "03" + y1[-2:] + y2
 
 
 # --------------------------------------------------------- header / row find
@@ -185,7 +209,7 @@ HEADER_MATCHES = {
     "csamt": ("cess",),
     "txpyble": ("tax payable",),
     "payable": ("payable",),
-    "paid": ("paid",),
+    "paid": ("paid", "amount paid"),
     "intr": ("interest",),
     "pen": ("penalty",),
     "fee": ("late fee",),
@@ -199,35 +223,59 @@ HEADER_MATCHES = {
 
 
 def find_columns(ws, max_row=16, max_col=16):
-    """Map field -> column index by scanning header rows near the top."""
-    cols = {}
-    header_row = {}
-    for r in range(1, min(max_row, ws.max_row or 1) + 1):
-        for c in range(1, min(max_col, ws.max_column or 1) + 1):
+    """Map field -> column index, anchored on the best header row.
+
+    Candidate matches are collected per row; the anchor row is the one
+    matching the most fields (real header rows win over stray title-row
+    text like 'HSN wise summary...'). Fields are then taken from the
+    anchor row first, then its immediate neighbours (two-row headers,
+    e.g. 'Taxable Value' above 'Central Tax').
+    """
+    row_matches = {}
+    mr = min(max_row, ws.max_row or 1)
+    mc = min(max_col, ws.max_column or 1)
+    for r in range(1, mr + 1):
+        m = {}
+        for c in range(1, mc + 1):
             t = norm(cell(ws, r, c))
             if not t:
                 continue
             for field, needles in HEADER_MATCHES.items():
-                if field in cols:
+                if field in m:
                     continue
                 # exact-ish: header cell equals / starts with the needle.
                 # (Substring matching is avoided: 'HSN wise summary...'
                 #  title rows would otherwise hijack the hsn column.)
                 for nd in needles:
                     if (t == nd or t.startswith(nd)
-                            or (field in ("qty", "txval", "concessional") and nd in t)):
-                        cols[field] = c
-                        header_row[field] = r
+                            or (field in ("qty", "txval", "concessional", "payable") and nd in t)):
+                        m[field] = c
                         break
+        if m:
+            row_matches[r] = m
+    if not row_matches:
+        return {}, {}
+    anchor = max(row_matches.items(), key=lambda kv: len(kv[1]))[0]
+    cols, header_row = {}, {}
+    for r in (anchor, anchor - 1, anchor + 1):
+        for field, c in row_matches.get(r, {}).items():
+            if field not in cols:
+                cols[field] = c
+                header_row[field] = r
     return cols, header_row
 
 
 def find_label_row(ws, label, label_cols=(2, 1), max_row=None):
-    """Find first row (>= header area) whose label col equals label."""
+    """Find first row whose label col equals label.
+
+    Two passes: all label_cols[0] (normally column B) matches win over
+    secondary columns anywhere in the sheet, so a stray 'A'/'B' in column
+    A above the table cannot hijack a real B-column label below it.
+    """
     lab = str(label).strip().upper()
     mr = max_row or ws.max_row or 1
-    for r in range(1, mr + 1):
-        for c in label_cols:
+    for c in label_cols:
+        for r in range(1, mr + 1):
             v = cell(ws, r, c)
             if v is None:
                 continue
@@ -363,7 +411,14 @@ def build_hsn_table(wb, ws, table_key, include_desc=False, master_uqc=None,
                 elif master_uqc and u in master_uqc:
                     item["uqc"] = master_uqc[u]
                 else:
-                    item["uqc"] = u
+                    nk = _norm_key(u)
+                    m_norm = {_norm_key(k): v for k, v in (master_uqc or {}).items()}
+                    code = m_norm.get(nk) or UQC_DESC_NORM.get(nk)
+                    if code:
+                        item["uqc"] = code
+                    else:
+                        item["uqc"] = u
+                        warn(f"Unrecognised UQC {u!r} - emitted as-is; portal may reject it.")
             qty_col = cols.get("qty")
             q = clean_num(rc(vals, qty_col)) if qty_col else None
             if q is not None:
@@ -406,6 +461,34 @@ def build_hsn_table(wb, ws, table_key, include_desc=False, master_uqc=None,
     return {"items": items}
 
 
+UQC_DESC_RAW = {"BAG-BAGS": "BAG", "BAL-BALE": "BAL", "BDL-BUNDLES": "BDL",
+                "BKL-BUCKLES": "BKL", "BOU-BILLION OF UNITS": "BOU", "BOX-BOX": "BOX",
+                "BTL-BOTTLES": "BTL", "BUN-BUNCHES": "BUN", "CAN-CANS": "CAN",
+                "CBM-CUBIC METERS": "CBM", "CCM-CUBIC CENTIMETERS": "CCM",
+                "CMS-CENTIMETERS": "CMS", "CTN-CARTONS": "CTN", "DOZ-DOZENS": "DOZ",
+                "DRM-DRUMS": "DRM", "GGK-GREAT GROSS": "GGK", "GMS-GRAMMES": "GMS",
+                "GRS-GROSS": "GRS", "GYD-GROSS YARDS": "GYD", "KGS-KILOGRAMS": "KGS",
+                "KLR-KILOLITRE": "KLR", "KME-KILOMETRE": "KME", "LTR-LITRE": "LTR",
+                "MLT-MILILITRE": "MLT", "MTR-METERS": "MTR", "MTS-METRIC TON": "MTS",
+                "NOS-NUMBERS": "NOS", "PAC-PACKS": "PAC", "PCS-PIECES": "PCS",
+                "PRS-PAIRS": "PRS", "QTL-QUINTAL": "QTL", "ROL-ROLLS": "ROL",
+                "SET-SETS": "SET", "SQF-SQUARE FEET": "SQF", "SQM-SQUARE METERS": "SQM",
+                "SQY-SQUARE YARDS": "SQY", "TGM-TEN GROSS": "TGM", "THD-THOUSANDS": "THD",
+                "TON-TONNES": "TON", "TUB-TUBES": "TUB", "UGS-US GALLONS": "UGS",
+                "UNT-UNITS": "UNT", "YDS-YARDS": "YDS", "OTH-OTHERS": "OTH",
+                "TBS-TABLETS": "TBS"}
+# also accept the bare description part ('SQUARE FEET') and 'NOS'-style variants
+for _d, _c in list(UQC_DESC_RAW.items()):
+    UQC_DESC_RAW[_d.split("-", 1)[-1]] = _c
+
+
+def _norm_key(s):
+    return re.sub(r"[^A-Z0-9]", "", str(s).upper())
+
+
+UQC_DESC_NORM = {_norm_key(k): v for k, v in UQC_DESC_RAW.items()}
+
+
 def master_uqc_map(wb):
     ws = wb["Master"] if "Master" in wb.sheetnames else None
     codes, desc_map = set(), {}
@@ -444,7 +527,7 @@ def convert_gstr9(wb, layout, include_hsn_desc=False):
         # utility layout: B7/D7 (value check, not label check)
         b7, d7 = home["B7"].value, home["D7"].value
         if isinstance(b7, str) and GSTIN_RE.match(b7.strip().upper()):
-            gstin, fy = b7.strip().upper(), (str(d7).strip() if d7 else fy)
+            gstin, fy = b7.strip().upper(), (normalize_fy(d7) or fy) if d7 else fy
     if not gstin:
         warn("GSTIN not found in Home/table sheet headers; trying filename/any sheet.")
         gstin, fy2 = find_gstin_fy(wb, list(wb.worksheets))
@@ -477,28 +560,36 @@ def convert_gstr9(wb, layout, include_hsn_desc=False):
     ws6 = sheet_by_startswith(wb, "6 itc availed") or find_sheet(wb, ["6 itc"])
     if ws6 is not None:
         cols = cols_for(ws6)
-        type_col = cols.get("type", 4)  # D in both layouts
+        type_col = 4  # D in both layouts; detect a 'Type' header if present
+        for _r in range(1, 10):
+            for _c in range(1, 9):
+                if norm(cell(ws6, _r, _c)) == "type":
+                    type_col = _c
         t = {}
         # itc_otr = 6A1
         e = entry_from(ws6, find_label_row(ws6, "A1"), cols, HEADS_NO_TAXVAL)
         if e:
             t["itc_otr"] = e
 
+        TYPE_CODE = {"inputs": "ip", "input": "ip", "capital goods": "cg",
+                     "input services": "is", "services": "is"}
+
         def section_array(label, typ_codes, fields):
             r0 = find_label_row(ws6, label)
             if r0 is None:
                 return None
             arr = []
-            # sub-rows: consecutive rows from r0 whose Type text matches, max 3
-            rows = []
+            # Sub-rows are the section row + next two. Type each sub-row by
+            # its Type-column text (Inputs/Capital Goods/Input Services),
+            # falling back to position - a section whose first filled row
+            # is e.g. Input Services must not be mislabelled 'ip'.
             for i in range(3):
                 r = r0 + i
-                tv = norm(cell(ws6, r, type_col))
-                rows.append(r)
-                if i == 0:
+                code = TYPE_CODE.get(norm(cell(ws6, r, type_col)))
+                if not code:
+                    code = typ_codes[i] if i < len(typ_codes) else None
+                if not code:
                     continue
-                # next section starts when B label changes (handled by range cap)
-            for code, r in zip(typ_codes, rows):
                 e = entry_from(ws6, r, cols, fields)
                 if e:
                     item = {"itc_typ": code}
@@ -602,6 +693,8 @@ def convert_gstr9(wb, layout, include_hsn_desc=False):
     ws14 = sheet_by_startswith(wb, "14 differential tax") or find_sheet(wb, ["14 diff"])
     if ws14 is not None:
         cols = cols_for(ws14)
+        if "payable" not in cols and "txpyble" in cols:
+            cols["payable"] = cols["txpyble"]  # 'Tax Payable' header variant
         t = {}
         for label, key in (("A", "iamt"), ("B", "camt"), ("C", "samt"),
                            ("D", "csamt"), ("E", "intr")):
@@ -727,6 +820,18 @@ def any_nonzero(*vals):
     return any((money(v) or 0) != 0 for v in vals)
 
 
+def _addlib_code(desc_text):
+    """Map PT V description text to its JSON code; warn if unrecognised."""
+    if desc_text in ADDLIB_CODE:
+        return ADDLIB_CODE[desc_text]
+    dn = norm(desc_text)
+    for k, v in ADDLIB_CODE.items():
+        if norm(k) and dn.startswith(norm(k)):
+            return v
+    warn(f"add_liab: unrecognised description {desc_text!r} - emitted as-is; portal may reject it.")
+    return desc_text
+
+
 def _ws(wb, name):
     return wb[name] if name in wb.sheetnames else None
 
@@ -734,7 +839,7 @@ def _ws(wb, name):
 def convert_gstr9c_utility(wb):
     home = wb["Home"]
     gstin = str(home["D9"].value or "").strip() or None
-    fy = str(home["D10"].value or "").strip() or None
+    fy = normalize_fy(home["D10"].value) or (str(home["D10"].value or "").strip() or None)
     act_name = str(home["D13"].value or "").strip()
     fy_new = bool(fy and fy[:4].isdigit() and int(fy[:4]) >= 2024)
     aud = {"gstin": gstin, "fp": fp_of(fy), "act_name": act_name}
@@ -752,10 +857,19 @@ def convert_gstr9c_utility(wb):
         if sheet is None:
             return None
         items = []
+        blank_run = 0
         for r in range(5, (sheet.max_row or 5) + 1):
             v = cell(sheet, r, col)
             if not is_blank(v) and isinstance(v, str):
+                blank_run = 0
                 items.append({"number": f"RSN{len(items)+1}", "desc": v.strip()})
+            else:
+                # contiguous block only: stray notes below must not become reasons
+                blank_run += 1
+                if blank_run >= 3 and items:
+                    break
+                if blank_run >= 3:
+                    blank_run = 0
         return {"rsn": items} if items else None
 
     r6 = reasons(_ws(wb, "PT II (6)"))
@@ -867,7 +981,7 @@ def convert_gstr9c_utility(wb):
                               "cgst": money(vals[1]) or 0,
                               "sgst": money(vals[2]) or 0,
                               "cess": money(vals[4]) or 0,
-                              "desc": ADDLIB_CODE.get(desc_text, desc_text)})
+                              "desc": _addlib_code(desc_text)})
         if items:
             al = {"tax_pay": items}
             word_col, wr = 5, 27
@@ -914,9 +1028,9 @@ def convert_gstr9c_working(wb, include_addliab=True):
             if isinstance(v, str) and GSTIN_RE.match(v.strip().upper()):
                 gstin = v.strip().upper()
             if isinstance(v, str):
-                m = FY_RE.match(v.strip())
-                if m:
-                    fy = v.strip()
+                nf = normalize_fy(v)
+                if nf:
+                    fy = nf
     if not gstin:
         gstin, fy2 = find_gstin_fy(wb, [ws])
         fy = fy or fy2
@@ -943,12 +1057,20 @@ def convert_gstr9c_working(wb, include_addliab=True):
                 "state /ut tax": "sgst", "integrated tax": "igst",
                 "cess": "cess", "interest": "inter", "penalty": "pen"}
     in_t11 = False
+    t7_ecom = False
+    # Sign column: locate by its 'Sign on portal' header (col I in the
+    # reference Filing layout) instead of assuming column 9.
+    sign_col = 9
+    for _r in range(1, 21):
+        for _c in range(1, 15):
+            if "sign on portal" in norm(cell(ws, _r, _c)):
+                sign_col = _c
     for r in range(1, (ws.max_row or 1) + 1):
         sr = cell(ws, r, 2)
         sr_s = "" if sr is None else str(sr).strip()
         desc = cell(ws, r, 3)
         d = cell(ws, r, 4)
-        sign = str(cell(ws, r, 9) or "").strip()
+        sign = str(cell(ws, r, sign_col) or "").strip()
         if norm(sr_s).startswith("table 11") or (sr_s == "Sr" and norm(desc or "").startswith("description") and r > 40):
             in_t11 = True
         if re.match(r"^Table 11", str(desc or "")):
@@ -957,12 +1079,26 @@ def convert_gstr9c_working(wb, include_addliab=True):
         if m:
             t5[T9C_T5_KEYS[ord(m.group(1)) - 65]] = amt(d, sign)
             continue
-        m = re.match(r"^7([A-G])$", sr_s)
+        m = re.match(r"^7([A-H])$", sr_s)
         if m:
-            # Filing: 7E=tax_turn_adj (no rev_sup_ecom row; 0/absent)
-            keys = ["annul_turn_adj", "othr_turnovr", "zero_sup", "rev_sup",
-                    "tax_turn_adj", "tax_turn_annul", "unrec_tax_turn"]
-            t7[keys[ord(m.group(1)) - 65]] = amt(d, sign)
+            letter = m.group(1)
+            desc_n = norm(desc)
+            if "ecommerce" in desc_n and "9(5)" in desc_n:
+                # e-commerce-operator row: rev_sup_ecom, shifts the rest down
+                t7["rev_sup_ecom"] = amt(d, sign)
+                t7_ecom = True
+            elif t7_ecom:
+                key = {"A": "annul_turn_adj", "B": "othr_turnovr", "C": "zero_sup",
+                       "D": "rev_sup", "F": "tax_turn_adj", "G": "tax_turn_annul",
+                       "H": "unrec_tax_turn"}.get(letter)
+                if key:
+                    t7[key] = amt(d, sign)
+            else:
+                # Filing without ecom row: 7E=tax_turn_adj (utility NEW layout
+                # inserts rev_sup_ecom between rev_sup and tax_turn_adj)
+                keys = ["annul_turn_adj", "othr_turnovr", "zero_sup", "rev_sup",
+                        "tax_turn_adj", "tax_turn_annul", "unrec_tax_turn"]
+                t7[keys[ord(letter) - 65]] = amt(d, sign)
             continue
         m = re.match(r"^9([A-R])$", sr_s)
         if m:
@@ -1048,7 +1184,8 @@ def convert_gstr9c_working(wb, include_addliab=True):
         aud["table6"] = {"rsn": [{"number": f"RSN{i+1}", "desc": t}
                                  for i, t in enumerate(rsn[6])]}
     if t7:
-        aud["table7"] = {k: t7.get(k, 0) for k in T9C_T7_KEYS_OLD}
+        _t7keys = T9C_T7_KEYS_NEW if "rev_sup_ecom" in t7 else T9C_T7_KEYS_OLD
+        aud["table7"] = {k: t7.get(k, 0) for k in _t7keys}
     if rsn[8]:
         aud["table8"] = {"rsn": [{"number": f"RSN{i+1}", "desc": t}
                                  for i, t in enumerate(rsn[8])]}
@@ -1115,6 +1252,83 @@ def detect_layout(wb, form):
     return "working"
 
 
+def detect_uncached_formulas(path):
+    """Count formula cells (top table area) whose cached value is blank.
+
+    Files built by libraries (openpyxl etc.) store formulas without cached
+    results; reading data_only then yields None and entries silently vanish.
+    Returns (count, [sheet names]).
+    """
+    try:
+        from itertools import zip_longest
+        wbf = openpyxl.load_workbook(path, read_only=True, data_only=False)
+        wbv = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    except Exception:  # noqa: BLE001
+        return 0, []
+    total, sheets = 0, []
+    for name in wbf.sheetnames:
+        wsf, wsv = wbf[name], wbv[name]
+        cnt = 0
+        rows_f = wsf.iter_rows(min_row=1, max_row=min(wsf.max_row or 1, 80),
+                               max_col=min(wsf.max_column or 1, 16))
+        rows_v = wsv.iter_rows(min_row=1, max_row=min(wsv.max_row or 1, 80),
+                               max_col=min(wsv.max_column or 1, 16))
+        for rf, rv in zip_longest(rows_f, rows_v, fillvalue=()):
+            for cf, cv in zip_longest(rf, rv, fillvalue=None):
+                fv = cf.value if cf is not None else None
+                if isinstance(fv, str) and fv.startswith("="):
+                    vv = cv.value if cv is not None else None
+                    if vv is None or vv == "":
+                        cnt += 1
+        if cnt:
+            total += cnt
+            sheets.append(name)
+    return total, sheets
+
+
+def recalc_with_libreoffice(path):
+    """Recalculate a copy of the workbook via headless LibreOffice.
+
+    LibreOffice does not recalculate xlsx formulas on load by default, so a
+    throwaway user profile is seeded with OOXMLRecalcMode=0 (always recalc)
+    before converting. The seeded profile run also proves soffice works.
+    """
+    import shutil
+    import subprocess
+    import tempfile
+    soffice = (shutil.which("soffice")
+               or shutil.which("libreoffice")
+               or "/Applications/LibreOffice.app/Contents/MacOS/soffice")
+    if not Path(soffice).exists():
+        return None
+    tmp = Path(tempfile.mkdtemp(prefix="gstr-recalc-"))
+    profile = tmp / "profile"
+    outdir = tmp / "out"
+    outdir.mkdir(parents=True, exist_ok=True)
+    base = [soffice, "--headless", "--norestore",
+            f"-env:UserInstallation=file://{profile}",
+            "--convert-to", "xlsx", "--outdir", str(outdir), str(path)]
+    try:
+        subprocess.run(base, capture_output=True, text=True, timeout=300)
+        reg = profile / "user" / "registrymodifications.xcu"
+        if reg.exists():
+            t = reg.read_text(encoding="utf-8", errors="ignore")
+            items = ('<item oor:path="/org.openoffice.Office.Calc/Formula/Load">'
+                     '<prop oor:name="OOXMLRecalcMode" oor:op="fuse"><value>0</value></prop></item>'
+                     '<item oor:path="/org.openoffice.Office.Calc/Formula/Load">'
+                     '<prop oor:name="ODFRecalcMode" oor:op="fuse"><value>0</value></prop></item>')
+            if "OOXMLRecalcMode" not in t:
+                reg.write_text(t.replace("</oor:items>", items + "</oor:items>"),
+                               encoding="utf-8")
+        r = subprocess.run(base, capture_output=True, text=True, timeout=300)
+        out = outdir / (Path(path).stem + ".xlsx")
+        if r.returncode == 0 and out.exists():
+            return out
+    except Exception:  # noqa: BLE001
+        return None
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1131,11 +1345,38 @@ def main():
     ap.add_argument("--both", action="store_true",
                     help="combined file: also emit the other form's JSON "
                          "(only for utility/working combos that contain both)")
+    ap.add_argument("--recalc", action="store_true",
+                    help="if formula cells have no cached values, recalculate a "
+                         "copy via LibreOffice headless (soffice) and read that")
     args = ap.parse_args()
 
     path = Path(args.input)
     if not path.exists():
         raise SystemExit(f"ERROR: input not found: {path}")
+    if path.suffix.lower() not in (".xlsx", ".xlsm"):
+        raise SystemExit(f"ERROR: unsupported file type {path.suffix!r} - save the "
+                         "workbook as .xlsx/.xlsm first (openpyxl cannot read .xls/.xlsb).")
+    # Loop 1: formula cells without cached values read as blank and silently
+    # drop entries. Detect them corpus-wide in the top table area; optionally
+    # recalculate a copy through LibreOffice.
+    n_uncached, uncached_sheets = detect_uncached_formulas(path)
+    if n_uncached:
+        if args.recalc:
+            recalc_path = recalc_with_libreoffice(path)
+            if recalc_path:
+                warn(f"Recalculated uncached formulas via LibreOffice ({n_uncached} "
+                     f"cells in {', '.join(uncached_sheets)}); original file untouched.")
+                path = recalc_path
+            else:
+                warn(f"{n_uncached} formula cells have no cached values (sheets: "
+                     f"{', '.join(uncached_sheets)}). LibreOffice recalc unavailable/failed - "
+                     "open and save the file in Excel/WPS/LibreOffice first, "
+                     "or those entries will be missing from the JSON.")
+        else:
+            warn(f"{n_uncached} formula cells have no cached values (sheets: "
+                 f"{', '.join(uncached_sheets)}). Entries driven by them will be "
+                 "missing/zero in the JSON. Fix by opening+Saving in Excel/WPS/"
+                 "LibreOffice, or rerun with --recalc (needs soffice).")
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
 
     forms = []
@@ -1178,8 +1419,10 @@ def main():
             out = Path(args.output)
         else:
             out = path.parent / default_name
-        out.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
-                       encoding="utf-8")
+        tmp_out = out.with_name(out.name + ".tmp")
+        tmp_out.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
+                           encoding="utf-8")
+        tmp_out.replace(out)  # atomic: never leave a half-written JSON behind
         tables = [k for k in data.keys()]
         if form == "9c":
             tables = list(data["gstr9cdata"]["audited_data"].keys())

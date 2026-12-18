@@ -76,9 +76,11 @@ Then tell your agent “GSTR-9 JSON for this file” and attach the workbook.
   2019-20 requires the Part-B certificate + DSC `audited_sign` (IE + eMudhra
   signer on Windows); this tool warns and emits data sections only. It never
   fabricates signatures.
-- **Cached values:** the workbook must have been saved by Excel/WPS/LibreOffice
+- **Cached values:** the workbook should have been saved by Excel/WPS/LibreOffice
   (formula cells need cached results). Library-generated files (openpyxl-only)
-  read formula cells as blank — open + save in a spreadsheet app first.
+  read formula cells as blank — the converter detects this and warns by sheet;
+  fix by opening + saving in a spreadsheet app, or rerun with `--recalc`
+  (headless LibreOffice recalculation of a copy).
 - Always preview the uploaded JSON on the GST portal before filing.
 
 ## Layout

@@ -35,7 +35,8 @@ python3 ~/.agents/skills/gstr9-9c-json/scripts/gstr9_9c_to_json.py INPUT.xlsx --
   "verify on the portal preview" list.
 - Options: `--strict` (fail on warnings), `--no-addliab` (9C working layout:
   don't also emit `add_liab`), `--include-hsn-desc` (GSTR-9: emit HSN `desc`;
-  the utility omits it), `--layout utility|working` (force).
+  the utility omits it), `--layout utility|working` (force), `--recalc`
+  (recalculate uncached formula cells via LibreOffice headless — see Limits).
 
 Requires `openpyxl` only. Read-only mode; the input is never modified.
 
@@ -67,6 +68,42 @@ of the converter, so converter bugs surface as mismatches:
 WARN = source-data suspicion worth a human look (e.g. 5% tax entered against an
 18% HSN rate). FAIL = do not file until fixed. The verifier never silently
 "fixes" source values — it reports them.
+
+## Error-reduction hardening (10 improvement loops, v2)
+
+Each loop targeted a concrete error mode found by adversarial testing;
+all are now in the converter/verifier:
+
+1. **Uncached-formula detector + `--recalc`** — counts formula cells lacking
+   cached values (library-built files), warns by sheet, and can recalculate a
+   copy headlessly via LibreOffice (seeded always-recalc profile).
+2. **Header-row anchoring** — column mapping is anchored on the row matching
+   the most header fields (title rows like “HSN wise summary…” can no longer
+   hijack columns); neighbours ±1 row cover two-row headers.
+3. **Label-search priority** — column-B labels win over column-A anywhere in
+   the sheet (no stray `A` in col A above a table hijacking the real label).
+4. **Table 6 sub-rows typed by their Type text** (Inputs/Capital Goods/Input
+   Services), not by position — a section filled only on its last sub-row is
+   no longer mislabelled `ip`.
+5. **UQC normalization** — case/space-insensitive description→code lookup
+   (workbook Master + embedded fallback map of all 45 UQC descriptions);
+   unknown UQC values warn instead of passing silently.
+6. **FY/GSTIN robustness** — FY variants normalized (`FY2025-26`, en-dash,
+   `2025-2026`); multiple GSTINs in headers now warn instead of silently
+   picking the most frequent.
+7. **Header spelling variants** — `Tax Payable`/`Amount Paid` accepted for
+   Table 14 payable/paid columns (substring match for `payable`).
+8. **9C working-layout resilience** — sign column located by its
+   “Sign on portal” header (not assumed column I); Table 7 handles a
+   `rev_sup_ecom` (9(5)) row shifting 7E–7H correctly.
+9. **Reason/add-liab hygiene (9C utility)** — reason sheets scanned as a
+   contiguous block (stray notes below can't become RSN items);
+   `add_liab` descriptions normalized to codes with a warning if unknown.
+10. **Output safety + verifier depth** — atomic JSON writes (temp + rename,
+    never a half-written file); ≥13-digit amounts warn (portal regex limit);
+    unsupported extensions (.xls/.xlsb) fail with a clear message; grill now
+    also checks the 19,000-item guidance and the 7F cross-form tie
+    (4N−4G−4G1).
 
 ## What it produces
 
@@ -126,12 +163,15 @@ Full key→cell maps: [references/mapping.md](references/mapping.md).
 3. **Table 14 txpyble (GSTR-9)**: v2.2 utility emits only `txpaid` for
    IGST/CGST/SGST/Cess rows (txpyble is auto-computed by the portal from
    Tables 10–11) and both keys for Interest. Replicated as-is.
-4. **Cached values**: the workbook must have been saved by an app that caches
-   formula results (Excel/WPS/LibreOffice all do). A file built purely with
-   libraries (openpyxl writes no cached formula values) will read formula
-   cells as blank — entries based on them (e.g. subtotal-driven customs) may
-   drop. Input cells in both templates are hard values, so normal filled
-   files are fine. If in doubt, open + save in Excel first.
+4. **Cached values**: normally the workbook was saved by an app that caches
+   formula results (Excel/WPS/LibreOffice all do) and input cells are hard
+   values. A file built/modified purely with libraries (openpyxl writes
+   formulas *without* cached values) reads formula cells as blank, silently
+   dropping entries. The converter now **detects** this (counts uncached
+   formula cells in the table area and warns by sheet). Fix by opening +
+   saving in Excel/WPS/LibreOffice, or rerun with `--recalc`, which
+   recalculates a copy via headless LibreOffice (throwaway profile seeded
+   with `OOXMLRecalcMode=0`; original file untouched).
 5. Always preview on the GST portal (JSON upload → preview PDF) before
    filing; this tool replicates the utility, it does not re-validate the
    return (that's the utility's Validate_* macros / portal's job).

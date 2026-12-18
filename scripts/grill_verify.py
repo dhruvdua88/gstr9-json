@@ -349,6 +349,17 @@ def main():
         sz = Path(p).stat().st_size
         if "gstr9cdata" in d and sz > 5 * 1024 * 1024:
             msgs.append(f"{p} exceeds 5MB 9C limit ({sz} bytes)")
+        if "gstr9cdata" in d:
+            def _count(o):
+                if isinstance(o, dict):
+                    return len(o) + sum(_count(v) for v in o.values())
+                if isinstance(o, list):
+                    return len(o) + sum(_count(v) for v in o)
+                return 0
+            n_items = _count(d["gstr9cdata"]["audited_data"])
+            if n_items > 19000:
+                msgs.append(f"{p} has ~{n_items} JSON nodes, above the utility's "
+                             "19,000-item upload guidance - split/verify on portal")
     report(8, "PASS" if not msgs else "FAIL",
            "all numbers finite, money ≤2dp, sizes within portal limits"
            + (f"; {msgs[:5]}" if msgs else ""))
@@ -372,6 +383,12 @@ def main():
         decl = aud.get("table5", {}).get("annul_turn_decl")
         if decl is not None and abs(total_turn - decl) > max(1.0, abs(decl) * 1e-9):
             msgs.append(f"9C 5Q={decl} vs GSTR9 computed total turnover={total_turn}")
+        # 7F taxable turnover as per annual return = 4N - 4G (rchrg) - 4G1 (ecom)
+        t7_decl = aud.get("table7", {}).get("tax_turn_annul")
+        exp7 = rnd2(four_n - (t4.get("rchrg", {}).get("txval", 0) or 0)
+                    - (t4.get("ecom", {}).get("txval", 0) or 0))
+        if t7_decl is not None and abs(exp7 - t7_decl) > 1.0:
+            msgs.append(f"9C 7F tax_turn_annul={t7_decl} vs GSTR9 (4N-4G-4G1)={exp7}")
         # 9C 9Q tot_amt_paid vs GSTR9 sheet 'Total Tax Paid' (col J in working
         # layout). NOTE: JSON table9 carries txpyble (payable), NOT paid - the
         # payable-vs-paid gap is exactly the unreconciled 9R, so comparing 9Q
