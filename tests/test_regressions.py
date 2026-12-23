@@ -208,3 +208,117 @@ class TestGstr9cWorkingLayouts(unittest.TestCase):
         a = self._aud(_9c_sheet("GSTR-9C Filing", sr_col=2, sign_header=True))
         b = self._aud(_9c_sheet("GSTR-9C", sr_col=1, sign_header=False))
         self.assertEqual(a, b)
+
+
+def _9c_utility_wb(added_expense=False, ptv_ecom_zero=False):
+    """Minimal official-utility-layout workbook (synthetic, no client data).
+
+    Blank cells vs explicit 0s are deliberate: the VBA writers include a
+    row when its mapped cells are not ALL blank, and Export_JSON zero-fills
+    Table 11 (ZeroRange2021/ZT) and Table 16 (ZeroRangeSxtn) before writing.
+    """
+    wb = openpyxl.Workbook()
+    home = wb.active
+    home.title = "Home"
+    home["D9"] = "27AAAAA0000A1Z5"
+    home["D10"] = "2025-26"
+    home["D11"] = "DEMO PRIVATE LIMITED"
+    home["D12"] = "DEMO PRIVATE LIMITED"
+    home["D13"] = "Companies Act, 2013"
+
+    def sheet(name):
+        return wb.create_sheet(name)
+
+    ws = sheet("PT II (5)")
+    ws["H6"], ws["H22"] = 1000, 1000
+    ws = sheet("PT II (6)")
+    ws["C5"] = "Rs 0.17 rounding."
+    ws = sheet("PT II (7)")
+    ws["G6"], ws["G12"] = 1000, 1000
+    ws = sheet("PT II (8)")
+    ws["C5"] = "Rs 0.17 rounding."
+    ws = sheet("PT III (9)")
+    # row 7 (5%): explicit zeros -> included; row 10 (12%): blank -> omitted
+    ws["B7"], ws["B12"], ws["B20"] = "5%", "18%", "0.10%"
+    for c in "CEFGI":
+        ws[f"{c}7"] = 0
+        ws[f"{c}20"] = 0          # 0.10% explicit zeros -> desc "0.10"
+    ws["C12"], ws["E12"], ws["F12"], ws["G12"], ws["I12"] = 1000, 0, 0, 180, 0
+    for c, v in (("E", 0), ("F", 0), ("G", 180), ("I", 0)):
+        ws[f"{c}27"] = v          # tot_amt_payable
+        ws[f"{c}28"] = v          # tot_amt_paid
+        ws[f"{c}29"] = 0          # unrec_amt
+    ws = sheet("PT III (10)")
+    ws["C5"] = "IGST rounding."
+    ws = sheet("PT III (11)")     # amounts blank: utility zero-fills them
+    for i, lab in enumerate(
+            ["5%", "6%", "12%", "18%", "28%", "40%", "3%", "0.25%", "0.10%", "Others%"]):
+        ws.cell(7 + i, 2, lab)
+    ws = sheet("PT IV (12)")
+    ws["H6"], ws["H10"] = 500, 500
+    sheet("PT IV(13)")
+    ws = sheet("PT IV (14)")
+    ws["A6"], ws["B6"], ws["D6"], ws["F6"], ws["H6"] = "A", "Purchases", 400, 72, 72
+    ws["A7"], ws["B7"], ws["D7"], ws["F7"], ws["H7"] = "B", "Freight / Carriage ", 0, 0, 0
+    ws["A8"], ws["B8"] = "C", "Power and Fuel"   # blank amounts -> omitted
+    if added_expense:
+        ws["A23"], ws["B23"], ws["D23"], ws["F23"], ws["H23"] = \
+            "Q3", "Any other expense 3", 10, 1.8, 1.8
+        ws["A24"], ws["H24"] = "R", 73.8
+        ws["A25"], ws["H25"] = "S", 73.8
+        ws["A26"], ws["H26"] = "T", 0
+    else:
+        ws["A23"], ws["H23"] = "R", 72
+        ws["A24"], ws["H24"] = "S", 72
+        ws["A25"], ws["H25"] = "T", 0
+    ws = sheet("PT IV (15)")
+    ws["C5"] = "ROUNDING 0.71"
+    sheet("PT IV (16)")           # blank: utility always emits table16
+    ws = sheet("PT V")            # blank: utility emits add_liab {}
+    if ptv_ecom_zero:
+        ws["C6"] = "5%"
+        for c in "DFGHJ":
+            ws[f"{c}6"] = 0        # 5% row explicit zeros
+        for c in "FGHJ":           # e-com row: D (val) stays blank
+            ws[f"{c}16"] = 0
+        ws["C16"] = ("Supplies on which e-commerce operator is required to pay "
+                     "tax as per section 9(5) (including amendments, if any) "
+                     "[E-commerce operator to report]")
+    return wb
+
+
+class TestGstr9cUtilitySchema(unittest.TestCase):
+    """Portal schema RT-SCVU101 regressions (official utility v2.9):
+    Table14 desc must be Master codes, Table11/Table16 always emitted,
+    add_liab always present, blank-vs-zero writer inclusion."""
+
+    def _aud(self, wb):
+        out, gstin, fy = conv.convert_gstr9c_utility(wb)
+        self.assertEqual((gstin, fy), ("27AAAAA0000A1Z5", "2025-26"))
+        return out["gstr9cdata"]["audited_data"]
+
+    def test_blank_vs_zero_and_always_emitted(self):
+        aud = self._aud(_9c_utility_wb())
+        descs9 = [r["desc"] for r in aud["table9"]["rate"]]
+        self.assertIn("5", descs9)        # explicit-zero row kept
+        self.assertIn("0.10", descs9)     # Table9 Master code is 0.10
+        self.assertNotIn("12", descs9)    # blank row omitted
+        self.assertEqual([i["desc"] for i in aud["table14"]["items"]],
+                         ["PURCHS", "FRTCAR"])   # codes, blank Power row omitted
+        self.assertEqual(len(aud["table11"]["rate"]), 10)
+        self.assertEqual(aud["table11"]["rate"][-1]["desc"], "Others")
+        self.assertEqual(aud["table11"]["oth_ecom"],
+                         {"cgst": 0, "sgst": 0, "igst": 0, "cess": 0})
+        self.assertEqual(aud["table16"],
+                         {"cgst": 0, "sgst": 0, "igst": 0, "cess": 0,
+                          "inter": 0, "pen": 0})
+        self.assertEqual(aud["add_liab"], {})
+
+    def test_added_expense_rows_and_addliab_ecom_val_omission(self):
+        aud = self._aud(_9c_utility_wb(added_expense=True, ptv_ecom_zero=True))
+        self.assertEqual(aud["table14"]["items"][-1]["desc"], "ANEXP3")
+        self.assertEqual(aud["table14"]["tot_elig_itc"]["itc_avail"], 73.8)
+        pay = aud["add_liab"]["tax_pay"]
+        self.assertEqual(pay[0]["desc"], "5")
+        ecom = [i for i in pay if i["desc"] == "oth_ecom"][0]
+        self.assertNotIn("val", ecom)     # blank D cell: VBA skips Empty

@@ -1,0 +1,114 @@
+map,master_range,label,code
+table9,Master!D14:E28,5%,5
+table9,Master!D14:E28,5% (RC),5RC
+table9,Master!D14:E28,6%,6
+table9,Master!D14:E28,12%,12
+table9,Master!D14:E28,12% (RC),12RC
+table9,Master!D14:E28,18%,18
+table9,Master!D14:E28,18% (RC),18RC
+table9,Master!D14:E28,28%,28
+table9,Master!D14:E28,28% (RC),28RC
+table9,Master!D14:E28,40%,40
+table9,Master!D14:E28,40%(RC),40RC
+table9,Master!D14:E28,3%,3
+table9,Master!D14:E28,0.25%,0.25
+table9,Master!D14:E28,0.10%,0.10
+table9,Master!D14:E28,Others%,Others
+table11,Master!H14:I23,5%,5
+table11,Master!H14:I23,6%,6
+table11,Master!H14:I23,12%,12
+table11,Master!H14:I23,18%,18
+table11,Master!H14:I23,28%,28
+table11,Master!H14:I23,40%,40
+table11,Master!H14:I23,3%,3
+table11,Master!H14:I23,0.25%,0.25
+table11,Master!H14:I23,0.10%,0.1
+table11,Master!H14:I23,Others%,Others
+table14_pre_fy25,Master!P14:Q39,Purchases,PURCHS
+table14_pre_fy25,Master!P14:Q39,Freight / Carriage,FRTCAR
+table14_pre_fy25,Master!P14:Q39,Power and Fuel Costs,POFUEL
+table14_pre_fy25,Master!P14:Q39,Imported goods (Including received from SEZ),IMPGDS
+table14_pre_fy25,Master!P14:Q39,Rent and Insurance Expense,RNTEXP
+table14_pre_fy25,Master!P14:Q39,"Goods lost, stolen, destroyed, written off or disposed of by way of gift or free samples",GDSLST
+table14_pre_fy25,Master!P14:Q39,Royalties,RYLTES
+table14_pre_fy25,Master!P14:Q39,"Employee's Cost (Salaries, Wages, Bonus etc .)",EMPCST
+table14_pre_fy25,Master!P14:Q39,Conveyance charges,CONCHR
+table14_pre_fy25,Master!P14:Q39,Bank Charges,BNKCHR
+table14_pre_fy25,Master!P14:Q39,Entertainment charges,ENTCHR
+table14_pre_fy25,Master!P14:Q39,Stationery Expenses (including postage etc.),STNEXP
+table14_pre_fy25,Master!P14:Q39,Repair and Maintenance,RPRMNT
+table14_pre_fy25,Master!P14:Q39,Other Miscellaneous expenses,OTRMIS
+table14_pre_fy25,Master!P14:Q39,Capital goods,CAPGDS
+table14_pre_fy25,Master!P14:Q39,Any other expense 1,ANEXP1
+table14_pre_fy25,Master!P14:Q39,Any other expense 2,ANEXP2
+table14_pre_fy25,Master!P14:Q39,Any other expense 3,ANEXP3
+table14_pre_fy25,Master!P14:Q39,Any other expense 4,ANEXP4
+table14_pre_fy25,Master!P14:Q39,Any other expense 5,ANEXP5
+table14_pre_fy25,Master!P14:Q39,Any other expense 6,ANEXP6
+table14_pre_fy25,Master!P14:Q39,Any other expense 7,ANEXP7
+table14_pre_fy25,Master!P14:Q39,Any other expense 8,ANEXP8
+table14_pre_fy25,Master!P14:Q39,Any other expense 9,ANEXP9
+table14_pre_fy25,Master!P14:Q39,Any other expense 10,ANEXP10
+table14_fy25,Master!U14:V39,Purchases,PURCHS
+table14_fy25,Master!U14:V39,Freight / Carriage,FRTCAR
+table14_fy25,Master!U14:V39,Power and Fuel,POFUEL
+table14_fy25,Master!U14:V39,Imported goods (Including received from SEZs),IMPGDS
+table14_fy25,Master!U14:V39,Rent and Insurance,RNTEXP
+table14_fy25,Master!U14:V39,"Goods lost, stolen, destroyed, written off or disposed of by way of gift or free samples",GDSLST
+table14_fy25,Master!U14:V39,Royalties,RYLTES
+table14_fy25,Master!U14:V39,"Employees' Cost (Salaries, wages, Bonus etc .)",EMPCST
+table14_fy25,Master!U14:V39,Conveyance charges,CONCHR
+table14_fy25,Master!U14:V39,Bank Charges,BNKCHR
+table14_fy25,Master!U14:V39,Entertainment charges,ENTCHR
+table14_fy25,Master!U14:V39,Stationery Expenses (including postage etc.),STNEXP
+table14_fy25,Master!U14:V39,Repair and Maintenance,RPRMNT
+table14_fy25,Master!U14:V39,Other Miscellaneous expenses,OTRMIS
+table14_fy25,Master!U14:V39,Capital goods,CAPGDS
+table14_fy25,Master!U14:V39,Any other expense 1,ANEXP1
+table14_fy25,Master!U14:V39,Any other expense 2,ANEXP2
+table14_fy25,Master!U14:V39,Any other expense 3,ANEXP3
+table14_fy25,Master!U14:V39,Any other expense 4,ANEXP4
+table14_fy25,Master!U14:V39,Any other expense 5,ANEXP5
+table14_fy25,Master!U14:V39,Any other expense 6,ANEXP6
+table14_fy25,Master!U14:V39,Any other expense 7,ANEXP7
+table14_fy25,Master!U14:V39,Any other expense 8,ANEXP8
+table14_fy25,Master!U14:V39,Any other expense 9,ANEXP9
+table14_fy25,Master!U14:V39,Any other expense 10,ANEXP10
+add_liab_pre_fy25,Master!L14:M32,5%,5
+add_liab_pre_fy25,Master!L14:M32,6%,6
+add_liab_pre_fy25,Master!L14:M32,12%,12
+add_liab_pre_fy25,Master!L14:M32,18%,18
+add_liab_pre_fy25,Master!L14:M32,28%,28
+add_liab_pre_fy25,Master!L14:M32,40%,40
+add_liab_pre_fy25,Master!L14:M32,3%,3
+add_liab_pre_fy25,Master!L14:M32,0.25%,0.25
+add_liab_pre_fy25,Master!L14:M32,0.10%,0.1
+add_liab_pre_fy25,Master!L14:M32,Input tax credit,INP
+add_liab_pre_fy25,Master!L14:M32,Interest,INT
+add_liab_pre_fy25,Master!L14:M32,Late Fee,LAT
+add_liab_pre_fy25,Master!L14:M32,Penalty,PEN
+add_liab_pre_fy25,Master!L14:M32,Any other amount paid for supplies not included in annual return (GSTR9),ANO
+add_liab_pre_fy25,Master!L14:M32,Erroneous refund to be paid back),ERP
+add_liab_pre_fy25,Master!L14:M32,Outstanding demands to be settled,OUD
+add_liab_pre_fy25,Master!L14:M32,Other,OTH
+add_liab_pre_fy25,Master!L14:M32,Others%,Others
+add_liab_pre_fy25,Master!L14:M32,"Supplies on which e-commerce operator is required to pay tax as per section 9(5) (including amendments, if any) [E-commerce operator to report]",oth_ecom
+add_liab_fy25,Master!X14:Y32,5%,5
+add_liab_fy25,Master!X14:Y32,6%,6
+add_liab_fy25,Master!X14:Y32,12%,12
+add_liab_fy25,Master!X14:Y32,18%,18
+add_liab_fy25,Master!X14:Y32,28%,28
+add_liab_fy25,Master!X14:Y32,40%,40
+add_liab_fy25,Master!X14:Y32,3%,3
+add_liab_fy25,Master!X14:Y32,0.25%,0.25
+add_liab_fy25,Master!X14:Y32,0.10%,0.1
+add_liab_fy25,Master!X14:Y32,Input Tax Credit,INP
+add_liab_fy25,Master!X14:Y32,Interest,INT
+add_liab_fy25,Master!X14:Y32,Late Fee,LAT
+add_liab_fy25,Master!X14:Y32,Penalty,PEN
+add_liab_fy25,Master!X14:Y32,Any other amount paid for supplies not included in Annual Return (GSTR9),ANO
+add_liab_fy25,Master!X14:Y32,Erroneous refund to be paid back,ERP
+add_liab_fy25,Master!X14:Y32,Outstanding demands to be settled,OUD
+add_liab_fy25,Master!X14:Y32,Other (Pl. specify),OTH
+add_liab_fy25,Master!X14:Y32,Others%,Others
+add_liab_fy25,Master!X14:Y32,"Supplies on which e-commerce operator is required to pay tax as per section 9(5) (including amendments, if any) [E-commerce operator to report]",oth_ecom

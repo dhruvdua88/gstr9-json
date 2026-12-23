@@ -861,7 +861,7 @@ RATE_CODE_T9 = {"5%": "5", "5% (RC)": "5RC", "5% (RCM)": "5RC", "6%": "6",
                 "18%": "18", "18% (RC)": "18RC", "18% (RCM)": "18RC",
                 "28%": "28", "28% (RC)": "28RC", "28% (RCM)": "28RC",
                 "40%": "40", "40%(RC)": "40RC", "40% (RC)": "40RC",
-                "3%": "3", "0.25%": "0.25", "0.10%": "0.1", "0.1%": "0.1",
+                "3%": "3", "0.25%": "0.25", "0.10%": "0.10", "0.1%": "0.10",
                 "Others%": "Others", "Others": "Others"}
 RATE_CODE_T11 = {"5%": "5", "6%": "6", "12%": "12", "18%": "18", "28%": "28",
                  "40%": "40", "3%": "3", "0.25%": "0.25", "0.10%": "0.1",
@@ -871,9 +871,12 @@ ADDLIB_CODE = {"5%": "5", "6%": "6", "12%": "12", "18%": "18", "28%": "28",
                "Others%": "Others", "Input Tax Credit": "INP",
                "Interest": "INT", "Late Fee": "LAT", "Penalty": "PEN",
                "Any other amount paid for supplies not included in Annual Return (GSTR-9)": "ANO",
+               "Any other amount paid for supplies not included in Annual Return (GSTR9)": "ANO",
                "Erroneous refund to be paid back": "ERP",
                "Outstanding demands to be settled": "OUD",
-               "Other": "OTH", "Other (Pl. specify)": "OTH"}
+               "Other": "OTH", "Other (Pl. specify)": "OTH",
+               "Supplies on which e-commerce operator is required to pay tax as per section 9(5) (including amendments, if any) [E-commerce operator to report]": "oth_ecom",
+               "Supplies on which e-commerce operator is required to pay tax as per sub-section (5) of section 9": "oth_ecom"}
 
 
 def rate_code(text, table):
@@ -907,6 +910,61 @@ def taxhead_dict(tax_val, cgst, sgst, igst, cess, with_taxval=True):
 
 def any_nonzero(*vals):
     return any((money(v) or 0) != 0 for v in vals)
+
+
+def any_present(*vals):
+    """Utility writer inclusion test (VBA): a row/key is written when its
+    mapped cells are not ALL vbNullString. Explicit 0 counts as present;
+    blank (None/"") does not. This blank-vs-zero distinction is what the
+    official Write_Table* functions test - see references/utility-schema-9c-v2.9.json."""
+    return any(not is_blank(v) for v in vals)
+
+
+# Table 14 `desc` codes: VBA Write_Table14 VLookups the B-column label in
+# Master!U14:V39 (FY2025-26+) / Master!P14:Q39 (earlier FYs). The emitted
+# JSON desc is the CODE (PURCHS, FRTCAR, ...), never the label text -
+# emitting the text fails portal schema validation (RT-SCVU101).
+T14_DESC_CODE = {
+    "purchases": "PURCHS", "freight / carriage": "FRTCAR",
+    "power and fuel": "POFUEL", "power and fuel costs": "POFUEL",
+    "imported goods (including received from sez)": "IMPGDS",
+    "imported goods (including received from sezs)": "IMPGDS",
+    "rent and insurance": "RNTEXP", "rent and insurance expense": "RNTEXP",
+    "goods lost, stolen, destroyed, written off or disposed of by way of gift or free samples": "GDSLST",
+    "royalties": "RYLTES",
+    "employees' cost (salaries, wages, bonus etc .)": "EMPCST",
+    "employee's cost (salaries, wages, bonus etc .)": "EMPCST",
+    "conveyance charges": "CONCHR", "bank charges": "BNKCHR",
+    "entertainment charges": "ENTCHR",
+    "stationery expenses (including postage etc.)": "STNEXP",
+    "repair and maintenance": "RPRMNT",
+    "other miscellaneous expenses": "OTRMIS", "capital goods": "CAPGDS",
+    "any other expense 1": "ANEXP1", "any other expense 2": "ANEXP2",
+    "any other expense 3": "ANEXP3", "any other expense 4": "ANEXP4",
+    "any other expense 5": "ANEXP5", "any other expense 6": "ANEXP6",
+    "any other expense 7": "ANEXP7", "any other expense 8": "ANEXP8",
+    "any other expense 9": "ANEXP9", "any other expense 10": "ANEXP10",
+}
+# Same codes in utility row order (PT IV (14) rows 6..): position fallback
+# when a label was edited so the VLookup would miss.
+T14_CODES_BY_ROW = ["PURCHS", "FRTCAR", "POFUEL", "IMPGDS", "RNTEXP",
+                    "GDSLST", "RYLTES", "EMPCST", "CONCHR", "BNKCHR",
+                    "ENTCHR", "STNEXP", "RPRMNT", "OTRMIS", "CAPGDS",
+                    "ANEXP1", "ANEXP2", "ANEXP3", "ANEXP4", "ANEXP5",
+                    "ANEXP6", "ANEXP7", "ANEXP8", "ANEXP9", "ANEXP10"]
+
+
+def t14_desc_code(text, row=None):
+    t = str(text or "").strip()
+    code = T14_DESC_CODE.get(" ".join(t.lower().split()))
+    if code:
+        return code
+    if row is not None and 6 <= row < 6 + len(T14_CODES_BY_ROW):
+        warn(f"table14: label {t!r} not in Master map; using row-position "
+             f"code {T14_CODES_BY_ROW[row - 6]!r} (utility VLookup would fail here)")
+        return T14_CODES_BY_ROW[row - 6]
+    warn(f"table14: unrecognised description {t!r} - emitted as-is; portal may reject it.")
+    return t
 
 
 def _addlib_code(desc_text):
@@ -951,7 +1009,16 @@ def convert_gstr9c_utility(wb):
             v = cell(sheet, r, col)
             if not is_blank(v) and isinstance(v, str):
                 blank_run = 0
-                items.append({"number": f"RSN{len(items)+1}", "desc": v.strip()})
+                txt = v.strip()
+                # VBA Export_JSON HashChk* check: reason texts may only use
+                # [A-Za-z0-9(),'.+-_&/=@?[] ] - anything else (e.g. ':' ';')
+                # blocks JSON generation in the utility. Warn here instead
+                # of silently emitting a portal-rejected reason.
+                if re.search(r"[^A-Za-z0-9(),'.+\-_&/=@?\[\] ]", txt):
+                    warn(f"reason text contains characters outside the utility "
+                         f"allowed set ():{txt!r} - Export_JSON would block "
+                         f"generation; remove ':' ';' etc. before upload")
+                items.append({"number": f"RSN{len(items)+1}", "desc": txt})
             else:
                 # contiguous block only: stray notes below must not become reasons
                 blank_run += 1
@@ -980,7 +1047,9 @@ def convert_gstr9c_utility(wb):
         rate = []
         for r in range(7, 22):
             vals = [cell(ws, r, c) for c in (3, 5, 6, 7, 9)]
-            if any_nonzero(*vals):
+            # VBA Write_Table9: row included unless every mapped cell is
+            # blank (vbNullString). Explicit 0 counts as present.
+            if any_present(*vals):
                 d = taxhead_dict(*vals)
                 d["desc"] = rate_code(cell(ws, r, 2), 9)
                 rate.append(d)
@@ -997,31 +1066,33 @@ def convert_gstr9c_utility(wb):
             if r > end:
                 continue
             vals = [cell(ws, r, c) for c in (5, 6, 7, 9)]
-            if any_nonzero(*vals) or k.startswith("tot_") or k == "unrec_amt":
+            if any_present(*vals) or k.startswith("tot_") or k == "unrec_amt":
                 t9[k] = taxhead_dict(None, *vals, with_taxval=False)
         if t9:
             aud["table9"] = t9
     r10 = reasons(_ws(wb, "PT III (10)"))
     if r10:
         aud["table10"] = r10
-    # Table 11: PT III (11)
+    # Table 11: PT III (11). Export_JSON zero-fills this sheet's mapped
+    # ranges (ZeroRange2021/ZeroRangeTV2021 for FY2020-21+) BEFORE writing,
+    # and the template ships 0s here - so the utility ALWAYS emits every
+    # rate row plus oth_ecom/inter/late_fee/pen/oth, even when all zero.
+    # Emitting {"rate": []} fails portal schema validation (RT-SCVU101).
     ws = _ws(wb, "PT III (11)")
     if ws is not None:
         rate = []
         for r in range(7, 17):
             vals = [cell(ws, r, c) for c in (3, 5, 6, 7, 9)]
-            if any_nonzero(*vals):
-                d = taxhead_dict(*vals)
-                d["desc"] = rate_code(cell(ws, r, 2), 11)
-                rate.append(d)
+            d = taxhead_dict(*vals)
+            d["desc"] = rate_code(cell(ws, r, 2), 11)
+            rate.append(d)
         t11 = {"rate": rate}
         rows_map = ([(17, "oth_ecom"), (18, "inter"), (19, "late_fee"),
                      (20, "pen"), (21, "oth")] if fy_new else
                     [(17, "inter"), (18, "late_fee"), (19, "pen"), (20, "oth")])
         for r, k in rows_map:
             vals = [cell(ws, r, c) for c in (5, 6, 7, 9)]
-            if any_nonzero(*vals):
-                t11[k] = taxhead_dict(None, *vals, with_taxval=False)
+            t11[k] = taxhead_dict(None, *vals, with_taxval=False)
         aud["table11"] = t11
     # Table 12: PT IV (12), H6:H11
     ws = _ws(wb, "PT IV (12)")
@@ -1031,48 +1102,68 @@ def convert_gstr9c_utility(wb):
     r13 = reasons(_ws(wb, "PT IV(13)") or _ws(wb, "PT IV (13)"))
     if r13:
         aud["table13"] = r13
-    # Table 14: PT IV (14), D/F/H rows 6.. : items, tot_elig/itc_claim/unrec
+    # Table 14: PT IV (14), D/F/H rows 6.. : items, tot_elig/itc_claim/unrec.
+    # The utility's add_expense button inserts "Any other expense" rows
+    # before the totals, shifting R/S/T down - locate them by col-A label
+    # instead of assuming fixed rows 23/24/25.
     ws = _ws(wb, "PT IV (14)")
     if ws is not None:
+        tot_r = next((r for r in range(6, (ws.max_row or 25) + 1)
+                      if str(cell(ws, r, 1) or "").strip() == "R"), 23)
         items = []
-        for r in range(6, 23):
+        for r in range(6, tot_r):
             vals = [cell(ws, r, c) for c in (4, 6, 8)]
-            if any_nonzero(*vals):
+            # VBA: item written unless val/itc_amt/itc_avail are ALL blank;
+            # desc is the Master CODE (VLookup U14:V39 for FY2025-26+,
+            # P14:Q39 earlier), never the B-label text.
+            if any_present(*vals):
                 items.append({"val": money(vals[0]) or 0,
                               "itc_amt": money(vals[1]) or 0,
                               "itc_avail": money(vals[2]) or 0,
-                              "desc": str(cell(ws, r, 2) or "").strip()})
+                              "desc": t14_desc_code(cell(ws, r, 2), row=r)})
         if items:
             t14 = {"items": items}
-            for r, k in ((23, "tot_elig_itc"), (24, "itc_claim"), (25, "unrec_itc")):
+            for r, k in ((tot_r, "tot_elig_itc"), (tot_r + 1, "itc_claim"),
+                         (tot_r + 2, "unrec_itc")):
                 t14[k] = {"itc_avail": money(cell(ws, r, 8)) or 0}
             aud["table14"] = t14
     r15 = reasons(_ws(wb, "PT IV (15)"))
     if r15:
         aud["table15"] = r15
-    # Table 16: PT IV (16), C6:C11
+    # Table 16: PT IV (16), C6:C11. ZeroRangeSxtn zero-fills C6:G11 before
+    # Export_JSON writes, so the utility always emits table16 (zeros when
+    # no tax is payable on unreconciled ITC).
     ws = _ws(wb, "PT IV (16)")
     if ws is not None:
         vals = [(k, cell(ws, 6 + i, 3)) for i, k in enumerate(T9C_T16_KEYS)]
-        if any_nonzero(*[v for _, v in vals]):
-            aud["table16"] = scalar_table(vals)
-    # add_liab: PT V rows 6..24/23, D val, F cgst, G sgst, H igst, J cess
+        aud["table16"] = scalar_table(vals)
+    # add_liab: PT V rows 6..24/23, D val, F cgst, G sgst, H igst, J cess.
+    # Write_AddLiab ALWAYS writes the add_liab object: {"tax_pay":[...]}
+    # when any mapped PT V cell is present (explicit 0 counts), else {}
+    # for PARTB_RESTRICTED_FY years. A blank `val` (e.g. the e-com row,
+    # whose D cell is locked blank) is omitted by the VBA JsonConverter
+    # (Empty values are skipped) - it is not emitted as 0.
     ws = _ws(wb, "PT V")
     if ws is not None:
         end = 24 if fy_new else 23
         items = []
         for r in range(6, end + 1):
             vals = [cell(ws, r, c) for c in (4, 6, 7, 8, 10)]  # val,cgst,sgst,igst,cess
-            if any_nonzero(*vals):
+            if any_present(*vals):
                 desc_text = str(cell(ws, r, 3) or "").strip()
-                items.append({"val": money(vals[0]) or 0,
-                              "igst": money(vals[3]) or 0,
-                              "cgst": money(vals[1]) or 0,
-                              "sgst": money(vals[2]) or 0,
-                              "cess": money(vals[4]) or 0,
-                              "desc": _addlib_code(desc_text)})
-        if items:
-            al = {"tax_pay": items}
+                item = {}
+                if not is_blank(vals[0]):
+                    item["val"] = money(vals[0]) or 0
+                item["igst"] = money(vals[3]) or 0
+                item["cgst"] = money(vals[1]) or 0
+                item["sgst"] = money(vals[2]) or 0
+                item["cess"] = money(vals[4]) or 0
+                item["desc"] = _addlib_code(desc_text)
+                items.append(item)
+        al = {"tax_pay": items} if items else {}
+        # Verification/address block: VBA emits it only for FYs outside
+        # PARTB_RESTRICTED_FY (pre-2020-21 certificate years).
+        if fy not in PARTB_RESTRICTED_FY:
             word_col, wr = 5, 27
             ver = {}
             for off, k in ((0, "place"), (1, "signatory"), (2, "mem_no"),
@@ -1091,7 +1182,7 @@ def convert_gstr9c_utility(wb):
                 al.update(ver)
             if addr:
                 al["audit_addr"] = addr
-            aud["add_liab"] = al
+        aud["add_liab"] = al
     return {"gstr9cdata": {"audited_data": aud}}, gstin, fy
 
 

@@ -57,6 +57,42 @@ silently “fixes” source values — it reports them (it caught, on a real fil
 a spreadsheet `SUM` spanning a TOTAL column and doubling an ITC total, and
 5%-tax rows entered at an 18% HSN rate).
 
+## Portal schema (RT-SCVU101) — raw schema files
+
+The portal rejects schema-invalid 9C JSON with **RT-SCVU101**. The schema
+authority is the official utility itself (VBA `Write_Table*` + Master
+lookups + Export_JSON zero-fill ranges), inventoried with REA:
+
+- `references/utility-schema-9c-v2.9.json` — machine-readable schema and
+  writer inclusion rules (blank-vs-zero, always-emitted Table 11/16/add_liab)
+- `references/master-desc-maps.csv` — every Master desc-code lookup verbatim
+- `references/rea-utility-inventory.json` — sanitized REA inventory of the
+  shipped utility zip/xlsm (SHA-256 `e86c7165…018a` / `b48f1c61…0b5`)
+- `references/mapping.md` — VBA-derived maps + the 10-loop epic-grill
+  post-mortem of every schema error caught and fixed
+
+Regenerate the three raw files from a pristine utility copy:
+
+```bash
+rea inspect-artifact GSTR_9C_Offline_Utility.zip --format json > rea_zip.json
+rea inspect-artifact GSTR_9C_Offline_Utility.xlsm --format json > rea_xlsm.json
+python3 scripts/extract_utility_schema.py GSTR_9C_Offline_Utility.xlsm \
+    --rea-zip rea_zip.json --rea-xlsm rea_xlsm.json
+```
+
+Key rules the portal enforces (all fixed in the converter): Table 14
+`desc` values are Master **codes** (`PURCHS`, …) not label text; Table 11,
+Table 16 and `add_liab` are always emitted for the utility layout
+(zero-filled before writing); explicit `0` cells are present rows while
+blank cells are absent rows; Table 9's 0.10% code is `0.10` (Table 11's
+is `0.1`). The patched converter's output was verified **parsed-equal to
+the official v2.9 macro JSON** generated from the same filled workbook,
+and schema-accepted by the portal on upload. Data-level validation
+against the filed GSTR-9 (Extract figures for 9Q/12E/…, Table 13/15
+rounding reasons, supporting documents) remains the preparer's job —
+preview the draft PDF before filing, and never file from an unverified
+draft.
+
 ## Tests
 
 ```bash
@@ -106,7 +142,11 @@ Then tell your agent “GSTR-9 JSON for this file” and attach the workbook.
 
 - `scripts/gstr9_9c_to_json.py` — converter (9 + 9C, utility + working layouts)
 - `scripts/grill_verify.py` — 10-loop independent verifier
+- `scripts/extract_utility_schema.py` — regenerates the raw schema files from the official utility workbook
 - `references/mapping.md` — VBA-derived key→cell maps for both utilities
+- `references/utility-schema-9c-v2.9.json` — machine-readable 9C v2.9 schema + writer rules
+- `references/master-desc-maps.csv` — verbatim Master desc-code lookups
+- `references/rea-utility-inventory.json` — sanitized REA inventory of the shipped utility artifacts
 - `SKILL.md` — agent skill definition
 
 ## License

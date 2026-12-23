@@ -1,0 +1,664 @@
+{
+  "xlsm": {
+    "artifact": "GSTR_9C_Offline_Utility.xlsm",
+    "sha256": "b48f1c616f444740dfd8ed71573ed55c8379a645e783d1030ad4e7a456a7300b",
+    "evidence_id": "ev_25b1088f442391b97f92adf8276b8c8d044b6fcd8cecaea7096deafe5ca6b55e",
+    "operation": "inventory_artifact",
+    "members": [
+      {
+        "member": "[Content_Types].xml",
+        "sha256": "87e22158cb9232605dc23cac5c7c0ebaa5dc053635f06e9c4c2e1a71509a3bc3"
+      },
+      {
+        "member": "_rels/.rels",
+        "sha256": "0232528331d562bf624eefe3a130075aaeeb8061f35ba77f5fd3e659ae5a61fa"
+      },
+      {
+        "member": "docMetadata/LabelInfo.xml",
+        "sha256": "ae8c00eb026b4aeabc5e46df68c480a218a36b76e87baaaea542b9df2d10864c"
+      },
+      {
+        "member": "docProps/app.xml",
+        "sha256": "12d38ba48a531ab37c9183130aa41810ffa5a5ded11ac26c724e2e16b8b159f0"
+      },
+      {
+        "member": "docProps/core.xml",
+        "sha256": "54a0da97a3e02548de3b27bb189bf9ce05f78ade1a07371dc721e57e2b4d6a75"
+      },
+      {
+        "member": "docProps/custom.xml",
+        "sha256": "076cbc5be0de6f70cf31dd9cd3392520e8a8efe523c40261eb43226829460d45"
+      },
+      {
+        "member": "xl/_rels/workbook.xml.rels",
+        "sha256": "01363d784026658b3fbf2fd7be0cf7d8adb1e8b48cc587680b483ed3da05b76d"
+      },
+      {
+        "member": "xl/calcChain.xml",
+        "sha256": "99f7a5ebe3b0065f23cb019bb338a72ab474089515ac78756750bffb823a2546"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing1.xml.rels",
+        "sha256": "15a140b2ab9e3d49a7b49f824413744cc4959bc34c427cf50f7d6016697293c0"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing10.xml.rels",
+        "sha256": "58ae268bff59ae0b296505741bdf87a3cf9a4ff8f2caca0d9d08202aeb37e16b"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing11.xml.rels",
+        "sha256": "58ae268bff59ae0b296505741bdf87a3cf9a4ff8f2caca0d9d08202aeb37e16b"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing12.xml.rels",
+        "sha256": "58ae268bff59ae0b296505741bdf87a3cf9a4ff8f2caca0d9d08202aeb37e16b"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing13.xml.rels",
+        "sha256": "58ae268bff59ae0b296505741bdf87a3cf9a4ff8f2caca0d9d08202aeb37e16b"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing14.xml.rels",
+        "sha256": "58ae268bff59ae0b296505741bdf87a3cf9a4ff8f2caca0d9d08202aeb37e16b"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing15.xml.rels",
+        "sha256": "58ae268bff59ae0b296505741bdf87a3cf9a4ff8f2caca0d9d08202aeb37e16b"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing16.xml.rels",
+        "sha256": "58ae268bff59ae0b296505741bdf87a3cf9a4ff8f2caca0d9d08202aeb37e16b"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing17.xml.rels",
+        "sha256": "58ae268bff59ae0b296505741bdf87a3cf9a4ff8f2caca0d9d08202aeb37e16b"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing18.xml.rels",
+        "sha256": "58ae268bff59ae0b296505741bdf87a3cf9a4ff8f2caca0d9d08202aeb37e16b"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing19.xml.rels",
+        "sha256": "58ae268bff59ae0b296505741bdf87a3cf9a4ff8f2caca0d9d08202aeb37e16b"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing2.xml.rels",
+        "sha256": "15a140b2ab9e3d49a7b49f824413744cc4959bc34c427cf50f7d6016697293c0"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing20.xml.rels",
+        "sha256": "58ae268bff59ae0b296505741bdf87a3cf9a4ff8f2caca0d9d08202aeb37e16b"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing3.xml.rels",
+        "sha256": "15a140b2ab9e3d49a7b49f824413744cc4959bc34c427cf50f7d6016697293c0"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing4.xml.rels",
+        "sha256": "15a140b2ab9e3d49a7b49f824413744cc4959bc34c427cf50f7d6016697293c0"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing5.xml.rels",
+        "sha256": "15a140b2ab9e3d49a7b49f824413744cc4959bc34c427cf50f7d6016697293c0"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing6.xml.rels",
+        "sha256": "58ae268bff59ae0b296505741bdf87a3cf9a4ff8f2caca0d9d08202aeb37e16b"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing7.xml.rels",
+        "sha256": "82c7022dd0b096bb1e43b3a70074e68242e7dc8075e5b5560907c34ed71040ee"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing8.xml.rels",
+        "sha256": "58ae268bff59ae0b296505741bdf87a3cf9a4ff8f2caca0d9d08202aeb37e16b"
+      },
+      {
+        "member": "xl/drawings/_rels/drawing9.xml.rels",
+        "sha256": "58ae268bff59ae0b296505741bdf87a3cf9a4ff8f2caca0d9d08202aeb37e16b"
+      },
+      {
+        "member": "xl/drawings/_rels/vmlDrawing1.vml.rels",
+        "sha256": "c94c572a3318e9539c40f33d6907521c48d7f0254f9ac41cbff6348e14ea4af9"
+      },
+      {
+        "member": "xl/drawings/drawing1.xml",
+        "sha256": "143b2009c0c0ae759d7a41202f557f83ec827ae7b4a46b430c6feb8530ab1c5e"
+      },
+      {
+        "member": "xl/drawings/drawing10.xml",
+        "sha256": "92d2af59a964fec96d6c765fbd98bea0d8706d372bbaa42cf7ebdb93bce06a7f"
+      },
+      {
+        "member": "xl/drawings/drawing11.xml",
+        "sha256": "22c2b2eb8e18b34a11b33551da25e911f9dc0610b3b9eaaa1f74257ef1f8c52b"
+      },
+      {
+        "member": "xl/drawings/drawing12.xml",
+        "sha256": "9947466e40d6c2789cd58a4cbe39d0023877619058109d68a45aa6d83135c15a"
+      },
+      {
+        "member": "xl/drawings/drawing13.xml",
+        "sha256": "80231812017382ca4f05d33a7d4d9fa2a93047f6705f407e3df6844fdfd169f3"
+      },
+      {
+        "member": "xl/drawings/drawing14.xml",
+        "sha256": "3596f494b3bd8b366c2d670c350371ada7e87f772203b0de74034bb4700d3b24"
+      },
+      {
+        "member": "xl/drawings/drawing15.xml",
+        "sha256": "37cbd05769ded9ffb5c83aea5576d0349b4ecc5d61f89274eba391c66b692b59"
+      },
+      {
+        "member": "xl/drawings/drawing16.xml",
+        "sha256": "520d030e6250043ea8bd74683815495d2cffaa1883259a11f8146c4d98053f5f"
+      },
+      {
+        "member": "xl/drawings/drawing17.xml",
+        "sha256": "6bcb5b0bd8934bdb9fe4856bcf214c89bc58d3a115c0419229842924c07c580e"
+      },
+      {
+        "member": "xl/drawings/drawing18.xml",
+        "sha256": "5634f1b7622de699bc0f6818a63cd4482e43e1058c4034ac7379047f9451f66d"
+      },
+      {
+        "member": "xl/drawings/drawing19.xml",
+        "sha256": "3db6239ad568c4c3103a461a1d7e9a6251d093cee70a61b093cfafa60369fd32"
+      },
+      {
+        "member": "xl/drawings/drawing2.xml",
+        "sha256": "f555d1ef94cccee124583192a7fe8027596bdc2c3591e292b73eb5741407d489"
+      },
+      {
+        "member": "xl/drawings/drawing20.xml",
+        "sha256": "f32514ccad56f254f5d898ead1273caa10ede7cdb3214b7f7416d4966f4eaa11"
+      },
+      {
+        "member": "xl/drawings/drawing3.xml",
+        "sha256": "cebe87b177920cd4a3979353a4612067a6e0b01567c3922909a172d301d2e4ea"
+      },
+      {
+        "member": "xl/drawings/drawing4.xml",
+        "sha256": "74803603f4cdb25dc18a3b4988bc77a2d30bea37c2124c76d2dbb966424e599b"
+      },
+      {
+        "member": "xl/drawings/drawing5.xml",
+        "sha256": "5999be8db85e5f7b04c7afb3bd2493aacadb0eac0517ede6043b17f2639ef081"
+      },
+      {
+        "member": "xl/drawings/drawing6.xml",
+        "sha256": "48d33ca3fd652dae409e9734c1902490a59b931fb8e0df24428607f99d565dad"
+      },
+      {
+        "member": "xl/drawings/drawing7.xml",
+        "sha256": "d1a10f5038124cea1acbe5122effe14a5d6afb8d969daf965f88a2bde2a911ed"
+      },
+      {
+        "member": "xl/drawings/drawing8.xml",
+        "sha256": "b922baa22b0234b9df0452593d9ed0959d7ecc3cd220aacc3f37154f0ce7def1"
+      },
+      {
+        "member": "xl/drawings/drawing9.xml",
+        "sha256": "5eb8171d110b9ede0b9d6ffaf8e8b46dacc3cd039a4e23c0081b16c9692173d8"
+      },
+      {
+        "member": "xl/drawings/vmlDrawing1.vml",
+        "sha256": "2100b57fa3f3d17a28532ced576a0e596018f8d0c6f526cba36004abca140faa"
+      },
+      {
+        "member": "xl/externalLinks/_rels/externalLink1.xml.rels",
+        "sha256": "5819991e1c1efabee97fb23c2f3142079f57dbb9ee2ed6510c252ed5715f4a3d"
+      },
+      {
+        "member": "xl/externalLinks/_rels/externalLink2.xml.rels",
+        "sha256": "ee270c753f4d9468286bd60f2a63c43066e0dc32f8d330b42d2055e10c87be62"
+      },
+      {
+        "member": "xl/externalLinks/_rels/externalLink3.xml.rels",
+        "sha256": "ca19ff459683b20d6304de05259bc89de6f70e27b613e3c3c0205b9893fe2c28"
+      },
+      {
+        "member": "xl/externalLinks/_rels/externalLink4.xml.rels",
+        "sha256": "82f6b54b14e2ee45c0a78d615f0279cb393366fe1934360333fb4996a10bd1cf"
+      },
+      {
+        "member": "xl/externalLinks/_rels/externalLink5.xml.rels",
+        "sha256": "3fed46b657faff8b29d9d6707d9a40533da56c5cdb1ba0a7a6d66ee47905885c"
+      },
+      {
+        "member": "xl/externalLinks/externalLink1.xml",
+        "sha256": "8152cc210ea6bb3751034d683d2bd1d3610f3f36edb5bd5f34dde5c8f727db05"
+      },
+      {
+        "member": "xl/externalLinks/externalLink2.xml",
+        "sha256": "0af83003ec2862af4135a39e782af684010aa05cb42e01e60cfec660e4b3b33a"
+      },
+      {
+        "member": "xl/externalLinks/externalLink3.xml",
+        "sha256": "9678c40df91b81e23d65950384ab843ad6c712e238d6ae9a6cb40f458c571490"
+      },
+      {
+        "member": "xl/externalLinks/externalLink4.xml",
+        "sha256": "628654b476221095d10c3e551871a1aee82148761a205cafb1f342098f310a56"
+      },
+      {
+        "member": "xl/externalLinks/externalLink5.xml",
+        "sha256": "58e39b742f82bf8f61b9cf017d7b94d15e829bcfd5b6edc1325100e58103ee44"
+      },
+      {
+        "member": "xl/media/image1.png",
+        "sha256": "cd0999d9f58cf3a6f78cd473d668b994d09eb3da6d7081115f46fb11ab8a30f6"
+      },
+      {
+        "member": "xl/media/image2.png",
+        "sha256": "1fe411d3c4e44c3b44fe14f01ac61f69b837c39a9ff03be61cbeefd75224738b"
+      },
+      {
+        "member": "xl/media/image3.gif",
+        "sha256": "d6a20f987caf9b6a2a473035621d48719297ff5fd2b352b93a77c366eefac12f"
+      },
+      {
+        "member": "xl/media/image4.png",
+        "sha256": "b90387458922612546aee611263c8aa399a84d9cd2a4e1708e58df9c89e621c0"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings1.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings10.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings11.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings12.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings13.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings14.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings15.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings16.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings17.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings18.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings19.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings2.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings20.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings21.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings22.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings23.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings24.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings25.bin",
+        "sha256": "302eb3335510363f83c0f87e5c9bca7403a08e35e7dfc61701ea33f6bc5f5bed"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings26.bin",
+        "sha256": "302eb3335510363f83c0f87e5c9bca7403a08e35e7dfc61701ea33f6bc5f5bed"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings27.bin",
+        "sha256": "baa3deb27f162631b21de8e84005857106bb6b9270cd210208f7231d90f412a2"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings28.bin",
+        "sha256": "baa3deb27f162631b21de8e84005857106bb6b9270cd210208f7231d90f412a2"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings3.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings4.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings5.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings6.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings7.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings8.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/printerSettings/printerSettings9.bin",
+        "sha256": "bcfde08fd77c06077552357e1d7b48f7df8619829267877c9b548d838113b482"
+      },
+      {
+        "member": "xl/sharedStrings.xml",
+        "sha256": "0e3b63bb986b52ea54ab5742523284b5286342c2435c3a1393263ad4a5048cd0"
+      },
+      {
+        "member": "xl/styles.xml",
+        "sha256": "aa386bb9dba1ce2cce8074634ae49ab053199619035f25742164b6b94f871e90"
+      },
+      {
+        "member": "xl/theme/theme1.xml",
+        "sha256": "5294cd88f2fd3211b9541cacc1db63c2f23a544bace832bfa48e6e955983a55a"
+      },
+      {
+        "member": "xl/vbaProject.bin",
+        "sha256": "913ab87b81880c7800f34676a75a63942d340aec51dae6e3c1fd5c29e74f110a"
+      },
+      {
+        "member": "xl/workbook.xml",
+        "sha256": "85445c27c24d84d478f135138025d56289f6a7fb9c76566bd5c0157abc806970"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet1.xml.rels",
+        "sha256": "046f319d2b01bf9529da901ae33cb1cf8c7c7d06395167875fa0c4add6bf34c3"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet10.xml.rels",
+        "sha256": "646f9c5857ebade199ba51a8956d9e3d353c09960acaebf9ca5c96ea0f5d3b77"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet11.xml.rels",
+        "sha256": "84838369ac51b641a4c3da737325364f9494a07d6e42ecc870cd12f4f2d49ac6"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet12.xml.rels",
+        "sha256": "b031a052218c487973acf441e2c685f67463c3dccba7445ea8fadd21ef8d6980"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet13.xml.rels",
+        "sha256": "aef6cbe1c2a40eace3794380401a17a756c6a5d041409bdb0a4f97732795214b"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet14.xml.rels",
+        "sha256": "c16dbc93a4bcf94281a3fb2cec31a6fd9f7dad8ec708ed4a250d63326fab727f"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet15.xml.rels",
+        "sha256": "f810724c30664ece198f82bb51ded46769ded6f7bd0bead6dbe163cd4b13dca9"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet16.xml.rels",
+        "sha256": "094a42f8d50e4c84c8f60345425588870fea596c2a714ed00a41f4541600c4f7"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet17.xml.rels",
+        "sha256": "5c1b4b72b22194ddd1eac30b77b99dcf1b70d0f7cf230a0b24b9b6ffcc43697a"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet18.xml.rels",
+        "sha256": "7fe0714ba63bea75cc86fb6ba847dd2f1ad9ec312fef830d3879531e4b74805f"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet19.xml.rels",
+        "sha256": "87139075dc05db9d5bad948e3fe609d3490254b5bacc27554e2f39d0a7ab1640"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet2.xml.rels",
+        "sha256": "b080444923aed7a5612898d96f615efb7a847fda5c099575e1681eb2e702c04a"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet20.xml.rels",
+        "sha256": "4a9725a16a329cfbefbec50688faf7c8982eb7a18837f19623de00d4afef6161"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet21.xml.rels",
+        "sha256": "24a6afa588cf0b2b260606282a4b5ff581e532abc9aabcb2118925065de14dad"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet22.xml.rels",
+        "sha256": "28ec08d33a36b9d96e3d06f7342b6f0fe8f2748c64e04bfd9b83340b86b71f31"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet23.xml.rels",
+        "sha256": "878daa5c6e174b796e803a1bb42243ae210c0739ce27c2310ae10a7e251ce74e"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet24.xml.rels",
+        "sha256": "6b655e4231d844b4a2560c8b46a15d52361aadbfb579a7d3e1ed85f2f44158e8"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet25.xml.rels",
+        "sha256": "bb7534e8681ab5823f03522316cf5775c1db498a5ca736bc97f9a7bda1bfe8d0"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet26.xml.rels",
+        "sha256": "5cb0a813c29aa70c9b7a2c8380e05daf4daf55f5bc19df7c85254a8f58cf286d"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet28.xml.rels",
+        "sha256": "7029d694fe4fb25dd63401fe127d346a18ac2c5aaf8f39cf0459c64a79e80ac9"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet29.xml.rels",
+        "sha256": "163af81402480054cc7636b2a5363884f98275b2ad2554f65923e77f59b6b738"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet3.xml.rels",
+        "sha256": "0da1aa08a01d65db9c1263a1f68d65f90733a64ce020af4f113388737df272b4"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet30.xml.rels",
+        "sha256": "2ece78f08bdf82608c269d9e273ae2126fa6d21768b1e3029f59f0350bd028fd"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet4.xml.rels",
+        "sha256": "c3330306b2500f65faa440cc4f23fff897e1697f80f3ce5509fafe7b077e488a"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet5.xml.rels",
+        "sha256": "bcd1ee8ccf33839d206b082045d02b056e4b5014181a3a28a32efd1111af90d1"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet6.xml.rels",
+        "sha256": "fcebbe20f22ea2845f4aaf85bfc96a27e51086af19ae781f7ea7b721b9f231ef"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet7.xml.rels",
+        "sha256": "257f58d69d6dfe98634fb6289c08cb5167e7958459aa42bbe12d2332ed556dd6"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet8.xml.rels",
+        "sha256": "67cea52c3ec87070714149c1cd7c3ba7fe8317e7c8a1d0fdd373272da8b61c86"
+      },
+      {
+        "member": "xl/worksheets/_rels/sheet9.xml.rels",
+        "sha256": "8498dffa4c137d938c7b1c411bd59736593f8bd7eb10963d729b2e11bc60eae7"
+      },
+      {
+        "member": "xl/worksheets/sheet1.xml",
+        "sha256": "1b22577b8994f69b339779ba024b90b4b091fa020d03ba8ff167af35019cff4a"
+      },
+      {
+        "member": "xl/worksheets/sheet10.xml",
+        "sha256": "11ad765742158ce743ddfa029caf4cdb3227650da1b8de522b7aff2649d1d755"
+      },
+      {
+        "member": "xl/worksheets/sheet11.xml",
+        "sha256": "ee170d054916bac831e9321410723400fd9039eca308eea14484ffb7874e294b"
+      },
+      {
+        "member": "xl/worksheets/sheet12.xml",
+        "sha256": "3dfc9ae7f213a9ba27043b92a2a0d4bd610c8e0cb2f0f9fa804a7198995e545b"
+      },
+      {
+        "member": "xl/worksheets/sheet13.xml",
+        "sha256": "d692ddb94c2c3442ea715ba7ec30c3fe0db6716c7de4fd92c83a111714e45475"
+      },
+      {
+        "member": "xl/worksheets/sheet14.xml",
+        "sha256": "ec4f06bb93c32ee52117045ed1e4d52f0653a0eb9cc7ef58555023c1feb36afe"
+      },
+      {
+        "member": "xl/worksheets/sheet15.xml",
+        "sha256": "04ce0edb88ed02543a41fb1503c91b9bdab22dffb1fc40191338e4c8d67747de"
+      },
+      {
+        "member": "xl/worksheets/sheet16.xml",
+        "sha256": "d9901575c999350f3bde3d5453797c32d7fb71f6b7a268b49462495ec30e6d82"
+      },
+      {
+        "member": "xl/worksheets/sheet17.xml",
+        "sha256": "a2d53f5c2e26dee3284db3ed48f7669ec5d6686da42884d74ede74bbf9ec0f48"
+      },
+      {
+        "member": "xl/worksheets/sheet18.xml",
+        "sha256": "0ef742ec288d13bf0eb5181bc5d3b6d15bd799d657bc8f74bbe471669f1c50c1"
+      },
+      {
+        "member": "xl/worksheets/sheet19.xml",
+        "sha256": "9142a4181d4ea3774789c0dc46892510b2c63e181cafc10e46f1426fc681c57a"
+      },
+      {
+        "member": "xl/worksheets/sheet2.xml",
+        "sha256": "001beedd87910d333aee945dc6b1905d5b66a448ae39ed98bf184059d088cfe8"
+      },
+      {
+        "member": "xl/worksheets/sheet20.xml",
+        "sha256": "4f876c4ce27e7a55d09c27d00d98be91d1e5dd890de960513403206f6f36407e"
+      },
+      {
+        "member": "xl/worksheets/sheet21.xml",
+        "sha256": "ab2b8a55babde6248f09d6e027ffecf3c29d6ce7fd5cc98d2d7a7b26537bd05b"
+      },
+      {
+        "member": "xl/worksheets/sheet22.xml",
+        "sha256": "372e2a8ac5556289f75a89e81e6b2ab7bab0e592e65a9c548c102732be09980d"
+      },
+      {
+        "member": "xl/worksheets/sheet23.xml",
+        "sha256": "fd6ff525f7dd2848bb4e4ccddd63c2ffe99235fe3fba9df1f979b0b368be6b58"
+      },
+      {
+        "member": "xl/worksheets/sheet24.xml",
+        "sha256": "a8a364938559ead735d59db289798972cade02417fd9783d5427bb50f4bc73a5"
+      },
+      {
+        "member": "xl/worksheets/sheet25.xml",
+        "sha256": "987e3b4b874d80755b8d7be6b332d23bec6e88acaac66ddff2ce352efc6dce8b"
+      },
+      {
+        "member": "xl/worksheets/sheet26.xml",
+        "sha256": "5a7e93a3cf216c4c0a675dbf2a3353970e2dfb642546ddfca0592762151d869b"
+      },
+      {
+        "member": "xl/worksheets/sheet27.xml",
+        "sha256": "0e59fd6e311dcae7d97d898e191bb4a7fa93126d689b3dc55d8634b6689f4519"
+      },
+      {
+        "member": "xl/worksheets/sheet28.xml",
+        "sha256": "74605418d0b059d129bb52eae951249f4616a566ed2757f05692880a896bae49"
+      },
+      {
+        "member": "xl/worksheets/sheet29.xml",
+        "sha256": "a53774fe0f787f73816919ecd6e3d60814cbb035994a17ca71389ca4a794ec59"
+      },
+      {
+        "member": "xl/worksheets/sheet3.xml",
+        "sha256": "fa8b71c12d7e98f0e2b8ec9faf6e20dc09374febbde5f69ee9116ead7bfa5c5f"
+      },
+      {
+        "member": "xl/worksheets/sheet30.xml",
+        "sha256": "092d78f017205fd514d72e0376ec95480da23671d1ccd8f0fe89801bdd169163"
+      },
+      {
+        "member": "xl/worksheets/sheet4.xml",
+        "sha256": "6198bcf04a26fa17b51b7d0878ab8129f2448cc972842ff0947145c8a95bcacf"
+      },
+      {
+        "member": "xl/worksheets/sheet5.xml",
+        "sha256": "c70bc07136a394fcbcd26fb05d6d915966d387173affa731d83a517e4585bf30"
+      },
+      {
+        "member": "xl/worksheets/sheet6.xml",
+        "sha256": "4479842368276695614c8d57ea130fbf9ee06f5246fbf6bcd83825a32b98471d"
+      },
+      {
+        "member": "xl/worksheets/sheet7.xml",
+        "sha256": "09f90d506fe14ffe1b997d982368085f274275eacaf9d4e779d2b33886b23a91"
+      },
+      {
+        "member": "xl/worksheets/sheet8.xml",
+        "sha256": "7e79fea616c8549f91f9fa30083b328455f891bafc59b5ae16f17e90efd86940"
+      },
+      {
+        "member": "xl/worksheets/sheet9.xml",
+        "sha256": "88fb19239b8258e0a66e78b244b7b67f3382d6a7c833963a12a47dd657f2f2d3"
+      }
+    ],
+    "member_count": 156
+  },
+  "zip": {
+    "artifact": "GSTR_9C_Offline_Utility.zip",
+    "sha256": "e86c716580bd5214c6c18c3107c51ede684d0189f2b81f54919df9882d9c018a",
+    "evidence_id": "ev_c2a271e88aac0260631e15d82f04b32271e4c6be63269ee18de9a18c39ae18a4",
+    "operation": "inventory_artifact",
+    "members": [
+      {
+        "member": "GSTR_9C_Offline_Utility",
+        "sha256": "f96952f0c66e93538a5f38bc3dc49d4c9ff2c56f00a5b32604b3ab230ef8a48e"
+      },
+      {
+        "member": "GSTR_9C_Offline_Utility/GSTR_9C_Offline_Utility.xlsm",
+        "sha256": "b48f1c616f444740dfd8ed71573ed55c8379a645e783d1030ad4e7a456a7300b"
+      },
+      {
+        "member": "GSTR_9C_Offline_Utility/Readme.txt",
+        "sha256": "7ca4dae67716b49002007ade12091c9c4f33ea02e0a855ebf573964b16b95c87"
+      },
+      {
+        "member": "GSTR_9C_Offline_Utility/ReleaseNotes.txt",
+        "sha256": "b4736047cf0c4e8373f9930e07051687f369aed701149004c0f8640618581c4e"
+      },
+      {
+        "member": "GSTR_9C_Offline_Utility/wsweb.html",
+        "sha256": "760c1e561417562701b98a16454a4d8840a9b70bd3f48e106f606b8e1c9fd735"
+      }
+    ],
+    "member_count": 5
+  }
+}

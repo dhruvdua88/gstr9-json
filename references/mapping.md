@@ -106,8 +106,13 @@ For restricted FYs the file ends `}}}` — no certificate, no DSC signing
 Home layout: D9 GSTIN, D10 FY, D11 legal name, D12 trade name, D13 act_name,
 D14 auditor Yes/No.
 
-All amounts are zero-filled first (`ZeroRange` etc. set blanks to 0), so
-scalar tables always carry all keys.
+Only the named zero-fill ranges are zero-filled before writing:
+`ZeroRange2021`/`ZeroRangeTV2021` (PT III (11) Table 11) and
+`ZeroRangeSxtn` (PT IV (16) Table 16) for FY2020-21+
+(`ZeroRange`/`ZeroRangeTV` pre-2020-21 variants cover slightly smaller
+ranges). Scalar tables (5/7/12) always carry all keys because their
+writers read every cell; rate/item rows elsewhere follow the
+blank-vs-present rule below.
 
 ### table5 — `PT II (5)`, col H, rows 6–23 (A–R)
 turnovr, unbil_rev_beg, unadj_adv_end, dmd_sup, crd_nts_issued, trd_dis,
@@ -128,7 +133,8 @@ tax_turn_adj, tax_turn_annul, unrec_tax_turn. Older: same minus rev_sup_ecom.
 Rows 7–21 = `rate[]` (A…K1: 5%, 5%(RC), 6%, 12%, 12%(RC), 18%, 18%(RC), 28%,
 28%(RC), 40%, 40%(RC), 3%, 0.25%, 0.10%, Others%) with `desc` = VLookup
 `Master!D14:E28` codes (`5`, `5RC`, `6`, `12`, `12RC`, `18`, `18RC`, `28`,
-`28RC`, `40`, `40RC`, `3`, `0.25`, `0.1`, `Others`).
+`28RC`, `40`, `40RC`, `3`, `0.25`, `0.10`, `Others` — note `0.10` here;
+Table 11/AddLiab Master maps use `0.1` for the same label).
 FY24+ rows: 22 `oth_ecom`, 23 `inter`, 24 `late_fee`, 25 `pen`, 26 `oth`,
 27 `tot_amt_payable`, 28 `tot_amt_paid` (declared in GSTR-9), 29 `unrec_amt`
 — each {cgst,sgst,igst,cess}. Pre-FY24: no oth_ecom, rows shift up one.
@@ -142,9 +148,11 @@ codes via `Master!H14:I23`). FY24+: row17 `oth_ecom`, 18 `inter`, 19 `late_fee`,
 itc_avail, itc_book_earl, itc_book_curr, itc_avail_audited, itc_claim, unrec_itc.
 
 ### table14 — `PT IV (14)`, D=val F=itc_amt H=itc_avail, rows 6–22 items
-`items[]` {val,itc_amt,itc_avail,desc} (desc codes via `Master!P14:Q33`:
-PURCHS, FRTCAR, …), then rows 23/24/25 `tot_elig_itc`/`itc_claim`/`unrec_itc`
-{itc_avail}. Working files usually omit (optional).
+`items[]` {val,itc_amt,itc_avail,desc} (desc codes via `Master!U14:V39`
+for FY2025-26+, `Master!P14:Q39` earlier: PURCHS, FRTCAR, … — codes, never
+the B-label text), then `tot_elig_itc`/`itc_claim`/`unrec_itc` {itc_avail}
+at the R/S/T rows (shifted down when `add_expense` rows ANEXP3… are
+inserted). Working files usually omit (optional).
 
 ### table16 — `PT IV (16)`, col C rows 6–11 (A–F)
 cgst, sgst, igst, cess, inter, pen.
@@ -155,7 +163,51 @@ cgst, sgst, igst, cess, inter, pen.
 LAT, PEN, ANO, ERP, OUD, OTH, Others%.
 Verification block (same object, VBA word rows 27+ col E): place, signatory,
 mem_no, date, pan_no, audit_addr{bno,building,city,state,fno,road,district,pin_code}.
-Emitted only if those cells are non-blank.
+Emitted only if those cells are non-blank, and only for FYs outside
+`PARTB_RESTRICTED_FY`. The `add_liab` object itself is always written
+(`{"tax_pay":[…]}` when any mapped PT V cell is present, else `{}` for
+restricted FYs); a blank `val` cell (e-com row) omits the `val` key.
+
+## Portal schema lessons — RT-SCVU101 (epic grill, 2026-12-23)
+
+A converter JSON that passed every internal grill loop was rejected by the
+portal with `RT-SCVU101` (schema validation), while the same workbook run
+through the official utility macro was schema-accepted. Diffing the two
+JSONs (parsed equality) gave the ground-truth schema rules — each row is
+one grill iteration asking "what did we not check?":
+
+1. **Table 14 `desc` is a Master CODE** (`PURCHS`, `FRTCAR`, … via
+   `Master!U14:V39` FY25+ / `P14:Q39` earlier), never the B-label text.
+   *Unchecked before:* grill loop 10 never validated Table 14 descs.
+2. **Table 11 is always fully emitted** — Export_JSON zero-fills
+   PT III (11) (`ZeroRange2021`/`ZeroRangeTV2021`) and the template ships
+   0s, so `{"rate": []}` can never be utility output.
+3. **Table 16 is always emitted** (`ZeroRangeSxtn` zero-fill).
+4. **`add_liab` is always present** (`Write_AddLiab` opens the object
+   unconditionally); blank `val` keys are omitted (JsonConverter skips
+   Empty), not emitted as 0.
+5. **Blank ≠ zero.** Writers include a row unless every mapped cell is
+   `vbNullString`; explicit 0 is present. Collapsing explicit-zero rows
+   to absent (the working-layout convention) breaks utility-layout
+   fidelity — the two layouts need opposite conventions.
+6. **`0.10%` codes differ per table:** Table 9 `0.10` (Master D14:E28)
+   vs Table 11/AddLiab `0.1` (Master H14:I23 / X14:Y32).
+7. **AddLiab label variants:** `...(GSTR9)` (no hyphen) → `ANO`; the long
+   e-commerce label → `oth_ecom` (Master X14:Y32 verbatim in
+   `master-desc-maps.csv`).
+8. **Reason texts:** utility `HashChk*` blocks characters outside
+   `[A-Za-z0-9(),'.+-_&/=@?[] ]` (`:`/`;` fail Export_JSON generation).
+9. **Table 14 added-expense rows** (`ANEXP3…`) shift the R/S/T totals —
+   locate totals by col-A label, never by fixed row numbers.
+10. **The grill itself must not crash** on stale/hand-edited JSON (the
+    working-layout fallback in loop 2 called `sys.exit`); a verifier that
+    dies silently is worse than no verifier.
+
+Machine-readable schema: `utility-schema-9c-v2.9.json`; verbatim Master
+lookups: `master-desc-maps.csv`; REA artifact inventory (zip SHA-256
+`e86c7165…018a`, xlsm SHA-256 `b48f1c61…0b5`): `rea-utility-inventory.json`.
+Regenerate all three with `scripts/extract_utility_schema.py` against a
+fresh copy of the official utility.
 
 ## Working-layout (portal-style) differences handled
 

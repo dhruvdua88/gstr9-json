@@ -62,8 +62,14 @@ UQC_CODES = {"BAG","BAL","BDL","BKL","BOU","BOX","BTL","BUN","CAN","CBM","CCM",
              "TBS","NA"}
 VALID_RATES = {0, 0.1, 0.25, 3, 5, 6, 8, 12, 18, 28, 40}
 T9C_RATE_CODES = {"5","5RC","6","12","12RC","18","18RC","28","28RC","40",
-                  "40RC","3","0.25","0.1","Others","oth_ecom","INP","INT",
+                  "40RC","3","0.25","0.1","0.10","Others","oth_ecom","INP","INT",
                   "LAT","PEN","ANO","ERP","OUD","OTH"}
+# Master desc-code maps (utility Write_Table11 H14:I23; Write_Table14 U14:V39
+# FY2025-26+ / P14:Q39 earlier). Table14/11 descs are CODES, not label text.
+T9C_T11_RATE_CODES = {"5","6","12","18","28","40","3","0.25","0.1","Others"}
+T9C_T14_CODES = {"PURCHS","FRTCAR","POFUEL","IMPGDS","RNTEXP","GDSLST",
+                 "RYLTES","EMPCST","CONCHR","BNKCHR","ENTCHR","STNEXP",
+                 "RPRMNT","OTRMIS","CAPGDS"} | {f"ANEXP{i}" for i in range(1, 11)}
 
 
 def walk_numbers(obj, path=""):
@@ -138,11 +144,17 @@ def main():
                 regen, _, _ = (conv.convert_gstr9c_utility(wb) if layout == "utility"
                                else conv.convert_gstr9c_working(wb, True))
                 # working layout also emits add_liab by default; if file lacks
-                # it, try the --no-addliab variant before calling mismatch
-                if regen != d:
-                    regen2, _, _ = conv.convert_gstr9c_working(wb, False)
-                    if regen2 == d:
-                        regen = regen2
+                # it, try the --no-addliab variant before calling mismatch.
+                # Only for working-layout inputs: convert_gstr9c_working
+                # exits the process when no Filing sheet exists, which must
+                # surface here as a plain determinism FAIL, not a crash.
+                if regen != d and layout == "working":
+                    try:
+                        regen2, _, _ = conv.convert_gstr9c_working(wb, False)
+                        if regen2 == d:
+                            regen = regen2
+                    except (Exception, SystemExit):
+                        pass
             else:
                 regen, _, _ = conv.convert_gstr9(wb, conv.detect_layout(wb, "9"))
                 # isconcesstional/desc variants: accept include_desc variant
@@ -587,6 +599,38 @@ def main():
                 for i, r in enumerate(rsn):
                     if r.get("number") != f"RSN{i+1}" or not str(r.get("desc","")).strip():
                         msgs.append(f"{tk} rsn[{i}] malformed: {r}")
+                    # utility HashChk*: Export_JSON blocks reason texts with
+                    # characters outside ()',.+ -_&/=@?[] and alphanumerics
+                    if re.search(r"[^A-Za-z0-9(),'.+\-_&/=@?\[\] ]", str(r.get("desc", ""))):
+                        msgs.append(f"{tk} rsn[{i}] has utility-forbidden characters: {r.get('desc')!r}")
+        # Table 11 / Table 14 desc codes + utility always-emitted sections.
+        # (Added after RT-SCVU101: repo JSON emitted Table14 label text and
+        # {"table11": {"rate": []}} with no table16/add_liab - all rejected.)
+        t11 = aud.get("table11")
+        if isinstance(t11, dict):
+            for r in t11.get("rate", []) or []:
+                if r.get("desc") not in T9C_T11_RATE_CODES:
+                    msgs.append(f"table11 rate desc {r.get('desc')!r} not a utility code")
+        t14 = aud.get("table14")
+        if isinstance(t14, dict):
+            for it in t14.get("items", []) or []:
+                if it.get("desc") not in T9C_T14_CODES:
+                    msgs.append(f"table14 item desc {it.get('desc')!r} not a Master code "
+                                f"(label text fails portal schema RT-SCVU101)")
+        try:
+            is_utility = conv.detect_layout(wb, "9c") == "utility"
+        except Exception:
+            is_utility = False
+        if is_utility:
+            if not (isinstance(t11, dict) and t11.get("rate")):
+                msgs.append("utility layout: table11.rate missing/empty "
+                            "(utility zero-fills Table 11 and always emits all rates)")
+            if "table16" not in aud:
+                msgs.append("utility layout: table16 missing "
+                            "(ZeroRangeSxtn zero-fill makes the utility always emit it)")
+            if "add_liab" not in aud:
+                msgs.append("utility layout: add_liab missing "
+                            "(Write_AddLiab always writes the add_liab object)")
         # unreconciled amounts must have a reason somewhere (5R/7G/9R/12F)
         needs_reason = []
         if abs(t5.get("unrec_turnovr", 0) or 0) > 0.05 and not aud.get("table6"):
